@@ -1,0 +1,43 @@
+# llms.txt — ModelForge
+
+> ModelForge is an AI-native, open-source 3D modeling engine & Python SDK.
+> pip install git+https://github.com/YOUR_USERNAME/modelforge.git
+
+The engine is a half-edge (BMesh-style) topology kernel in Python/NumPy with
+optional C++ accelerator kernels (pybind11). It exists so LLM agents can build
+**production-quality 3D assets from code** — using real topological operations
+(extrude, inset, bevel with segments/profile, loop cut, bridge, bisect,
+weld, dissolve), surface generators (lathe, loft, sweep with twist/taper,
+pipe), Catmull-Clark subdivision with edge creases, exact CSG booleans
+(manifold3d) with a voxel fallback, voxel remeshing, smart UV unwrapping, a
+PBR material node graph with procedural baking, armature rigging with
+automatic weights — and export .glb/.obj/.stl.
+
+AI integration: an MCP stdio server (`modelforge serve-mcp`), a chatbot CLI
+with pluggable LLM backends and an offline mock (`python -m
+modelforge.tools.agent_chat "prompt"`), and a sandboxed script runner with
+headless 4-view contact-sheet rendering for visual self-correction.
+
+JS edition: the same modeling API compiled for the browser — `js/modelforge.js`
+(dependency-free mesh kernel, primitives, lathe/tube, extrude, Catmull-Clark,
+mirror, displacement, procedural canvas textures), `js/mf-three.js` (three.js
+PBR adapter + colliders), `js/game_kit.js` (first-person controller, gravity,
+gem pickups, win screens) and `js/chatbot_bridge.js` (`ModelForgePlay.mount /
+.game / .snapshot / .examples`). Serve from jsDelivr:
+`https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/modelforge.js`.
+Guides: docs/AI_STUDIO.md (Google AI Studio) and docs/CHATBOT_PLUGIN.md
+(any chatbot website). Reference playable demo: web/game.html.
+
+Key docs:
+- AI_SDK_SPEC.md — the complete, token-efficient API contract for agents
+- docs/ARCHITECTURE.md — stack justification, data structures, AI loop
+- docs/AI_SYSTEM_PROMPT.md — paste-ready chatbot system prompt
+- examples/ — six end-to-end builds (gearbox, lantern, bust, helmet,
+  pavilion, quickstart) with contact-sheet previews in docs/images
+
+Conventions: Z-up, meters, right-handed; ngons allowed; glTF exporter
+converts to Y-up. Coordinate grounding: `obj.sit_on(z)`,
+`obj.snap_to(other, face=...)`, `scene.check_intersections(a, b)`.
+
+Known limitations: bevels on rim edges meeting ngon caps; booleans need
+closed manifolds; voxel remesh volume ~3-7% low at res 32-64.

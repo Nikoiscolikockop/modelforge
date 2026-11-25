@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelForge — Gem Temple (playable AI-generated game)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e16; overflow: hidden; }
+  #app { position: fixed; inset: 0; }
+  #intro { position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
+           background: rgba(7, 10, 18, 0.92); color: #eef2ff; font-family: system-ui, sans-serif;
+           text-align: center; cursor: pointer; transition: opacity .3s; }
+  #intro h1 { font-size: clamp(26px, 6vw, 44px); margin: 0 0 8px; letter-spacing: 1px; }
+  #intro p { font-size: clamp(13px, 2.5vw, 16px); opacity: .85; margin: 4px 0; }
+  #intro .keys { display: inline-block; margin-top: 14px; padding: 10px 18px; border: 1px solid #3a4358;
+                 border-radius: 12px; font-size: 14px; color: #b9c4e0; }
+  #intro small { display: block; margin-top: 22px; opacity: .5; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="intro">
+  <div>
+    <h1>💎 GEM TEMPLE</h1>
+    <p>A playable level generated entirely from <b>ModelForge.js</b> code —<br>
+       half-edge-style meshes, lathes, walls-with-doorways, emissive torch lights.</p>
+    <p>Collect the 6 gems, then leave through the golden arch.</p>
+    <div class="keys">WASD move &nbsp;·&nbsp; mouse look &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; Shift sprint &nbsp;·&nbsp; R restart</div>
+    <small>ModelForge.js · three.js · no build step, no assets — everything is generated code</small>
+  </div>
+</div>
+
+<script>
+  // Tiny loader: local ../js files first (repo checkout), then jsDelivr CDN
+  // fallback (works when this file is pasted into chatbots / AI Studio apps).
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+  const CDN = "https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/";
+  async function loadAny(local, cdn) {
+    try { await loadScript(local); }
+    catch (e) { await loadScript(cdn || local); }
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+  (async () => {
+    await loadAny("../js/modelforge.js", CDN + "modelforge.js");
+    await loadAny("../js/mf-three.js", CDN + "mf-three.js");
+    await loadAny("../js/game_kit.js", CDN + "game_kit.js");
+    await loadAny("../js/chatbot_bridge.js", CDN + "chatbot_bridge.js");
+
+    // ---------------- the level, written as ModelForge scene code ----------------
+    const templeCode = `
+const stone = mf.material({ color: "#8f8f84", roughness: 0.9,
+  texture: { kind: "stone", color1: "#8f8f84", color2: "#6e6e66", repeat: [8, 8] } });
+const brick = mf.material({ color: "#8a8074", roughness: 0.85,
+  texture: { kind: "brick", color1: "#8a8074", color2: "#5e564c", repeat: [6, 2] } });
+const gold  = mf.material({ color: "#ffd76b", metalness: 0.9, roughness: 0.25,
+  emissive: "#a5770f", emissiveIntensity: 0.5 });
+
+scene.add("Floor", mf.prim.plane(18, 18), { position: [0, 0, 0],
+  material: mf.material({ color: "#8b8b80", roughness: 0.95,
+    texture: { kind: "stone", color1: "#7f7f74", color2: "#66665c", repeat: [9, 9] } }) });
+
+// four perimeter walls, each with a doorway
+for (const [x, z, ry] of [[0, -8, 0], [0, 8, Math.PI], [-8, 0, Math.PI / 2], [8, 0, -Math.PI / 2]]) {
+  scene.add("Wall_" + x + "_" + z, mf.props.wallWithDoor(17, 3.2, 0.5, 2.4, 2.6, 0),
+    { position: [x, 0, z], rotation: [0, ry, 0], material: brick });
+}
+
+// pillars + torches inside
+for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
+  scene.add("Pillar" + x + "_" + z, mf.props.pillar(2.8, 0.3),
+    { position: [x, 0, z], material: stone });
+  scene.add("Torch" + x + "_" + z, mf.props.torch(1.25),
+    { position: [x, 1.7, z],
+      material: mf.material({ color: "#6b4a2a", emissive: "#ff9a3c", emissiveIntensity: 1.5 }) });
+}
+
+// props: crates + barrels
+scene.add("Crate1", mf.props.crate(0.7), { position: [3.2, 0.35, 2.4],
+  material: mf.material({ color: "#9c6b3f", roughness: 0.8,
+    texture: { kind: "wood", color1: "#9c6b3f", repeat: [1, 1] } }) });
+scene.add("Crate2", mf.props.crate(0.55), { position: [3.4, 1.0, 2.5],
+  material: mf.material({ color: "#8a5f38", roughness: 0.85 }) });
+scene.add("Barrel1", mf.props.barrel(0.9, 0.3), { position: [-3.4, 0.45, 3.1],
+  material: mf.material({ color: "#7a5230", roughness: 0.7, metalness: 0.15 }) });
+
+// 6 collectible gems (name prefix "gem" = collectible)
+const gemMat = mf.material({ color: "#4fd7ff", emissive: "#2fa8ff", emissiveIntensity: 1.0,
+  metalness: 0.6, roughness: 0.1 });
+for (const [x, z] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-3, 3], [3, -3]])
+  scene.add("Gem" + x + "_" + z, mf.props.gem(0.17), { position: [x, 0.9, z], material: gemMat });
+
+// golden exit arch (name prefix "goal" = win trigger) in the north doorway
+scene.add("GoalArch", mf.props.arch(1.9, 2.4, 0.3), { position: [0, 0, 7.6], material: gold });
+`;
+
+    const intro = document.getElementById("intro");
+    const game = MFGame.makeGame(document.getElementById("app"), templeCode,
+      { gemsNeeded: 6, start: [0, 1.2, 11.5], yaw: 0, sky: "#0d1020", ground: "#20242e",
+        fog: [20, 65] });
+    intro.addEventListener("click", () => {
+      intro.style.opacity = "0";
+      setTimeout(() => intro.remove(), 320);
+      document.getElementById("app").querySelector("canvas").click();
+    });
+    window._templeGame = game; // console access: _templeGame.stats
+  })();
+</script>
+</body>
+</html>
