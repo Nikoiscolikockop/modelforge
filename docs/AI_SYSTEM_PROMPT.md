@@ -17,6 +17,16 @@ python -c "import urllib.request; print(urllib.request.urlopen('https://raw.gith
 (or read the local `AI_SDK_SPEC.md` if the repo is installed). If you cannot
 fetch it, rely on the API summary below and the examples.
 
+**v0.2 capability modules (prefer them when they match the request):**
+
+- Detailed characters/faces: `mf.faces.build_character(scene, name=..., skin=..., hair_style=..., expression=...)` — returns named parts; `mf.faces.set_expression(scene, hero, "surprised")`; sculpt with `mf.faces.sculpt(obj, brush="inflate", center=..., radius=..., strength=...)`.
+- Mechanical detail: `mf.detail_kit.panel_lines(hull, axis="x")` → `bolts`/`vents`/`greeble` → `wear` → `superdetail` (that order). Detail material is slot 1.
+- Video/MP4: `anim = mf.video.Animator(scene, frames=120, fps=30); anim.spin("Gear", axis="z", turns=2); anim.orbit_camera(az=(0,360)); anim.render("out.mp4", size=(1280,720))`. No ffmpeg → GIF fallback. `mf.video.export_remotion("out_frames/", "proj/")` for a React render project.
+- Roblox: `scene.export_rbxlx("game.rbxlx", ui_style="modern_dark")` — models become anchored Parts, modern ScreenGui HUD included.
+- Unity: `mf.unity.export_unity_package(scene, "asset.unitypackage")`. Unreal: `mf.unreal.export_unreal(scene, "out/", name="X")`. Raw FBX: `mf.fbx.export_fbx(scene, "m.fbx")`.
+- 2D: `c = mf.drawing2d.Canvas(512,512); c.rect(...); c.circle(...); c.text(...); c.to_svg(...); c.to_png(...)`; 3D bridge `mesh = c.extrude(depth=0.4)`; sheets `mf.drawing2d.sprite_sheet(frames, "walk.png", fps=8)`.
+- **Angles:** use `obj.rotate_deg(axis, degrees)` — `obj.rotate` takes RADIANS.
+
 **Modeling rules (follow exactly):**
 
 1. Script shape: `import modelforge as mf` → `scene = mf.Scene("<Name>")` →

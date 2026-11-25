@@ -37,6 +37,23 @@ Open `web/game.html` for the reference playable level (Gem Temple). Guides:
 [Google AI Studio](docs/AI_STUDIO.md) · [chatbot plugin](docs/CHATBOT_PLUGIN.md) ·
 [how to run](docs/RUN.md) · [publish to GitHub](docs/GITHUB_SETUP.md).
 
+## What's new in v0.2 — full AI-creation toolkit
+
+| I want the AI to make... | One call |
+| --- | --- |
+| Detailed characters with real faces | `mf.faces.build_character(scene, expression="smile", hair_style="ponytail")` |
+| Production detail (panels, bolts, greebles) | `mf.detail_kit.panel_lines / bolts / greeble / superdetail` |
+| MP4 videos of models | `mf.video.turntable(scene, "spin.mp4")` (+ Remotion emitter) |
+| Roblox places with modern UI | `scene.export_rbxlx("game.rbxlx", ui_style="modern_dark")` |
+| Unity packages (model + uGUI HUD) | `mf.unity.export_unity_package(scene, "a.unitypackage")` |
+| Unreal imports (FBX + Slate HUD) | `mf.unreal.export_unreal(scene, "out/", name="X")` |
+| 2D sprites / logos / UI art | `mf.drawing2d.Canvas(...).to_svg / to_png / extrude` |
+| Raw FBX for any DCC | `mf.fbx.export_fbx(scene, "m.fbx")` |
+
+**ModelForge is the Blender; your AI is the artist.** The AI writes the
+Python above — start it with `AI_SDK_SPEC.md` (API contract) and
+**docs/COOKBOOK.md** ("The ModelForge Way": patterns + copy-adapt recipes).
+
 ## Why it's different
 
 | Typical "LLM makes 3D" | ModelForge |

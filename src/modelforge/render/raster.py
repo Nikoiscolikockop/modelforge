@@ -26,18 +26,21 @@ _BG_TOP = np.array([0.16, 0.17, 0.20])
 _BG_BOTTOM = np.array([0.05, 0.05, 0.07])
 
 
-def _camera(eye: np.ndarray, target: np.ndarray, fov_deg: float = 38.0, size: int = 512):
+def _camera(eye: np.ndarray, target: np.ndarray, fov_deg: float = 38.0,
+            size=(512, 512)):
+    w, h = size
     M = look_at(eye, target)
-    f = size / (2 * math.tan(math.radians(fov_deg) / 2))
+    f = h / (2 * math.tan(math.radians(fov_deg) / 2))
     return M, f
 
 
-def _project(pts: np.ndarray, M: np.ndarray, f: float, size: int):
+def _project(pts: np.ndarray, M: np.ndarray, f: float, size=(512, 512)):
+    w, h = size
     cam = (pts - M[:3, 3]) @ M[:3, :3]     # world -> camera space (basis = columns)
     z = cam[:, 2]
     valid = z > 1e-6
-    sx = size / 2 + f * cam[:, 0] / np.where(valid, z, 1)
-    sy = size / 2 - f * cam[:, 1] / np.where(valid, z, 1)
+    sx = w / 2 + f * cam[:, 0] / np.where(valid, z, 1)
+    sy = h / 2 - f * cam[:, 1] / np.where(valid, z, 1)
     return np.column_stack([sx, sy]), z, valid
 
 
@@ -68,27 +71,44 @@ def _draw_wire_line(img: np.ndarray, zbuf: np.ndarray, p0, p1, color) -> None:
     img[ys[m], xs[m]] = color
 
 
-def render_meshes(parts: List[dict], size: int = 512, mode: str = "shaded",
+def render_meshes(parts: List[dict], size=512, mode: str = "shaded",
                   direction: Sequence[float] = (1.0, -1.0, 0.8), fov: float = 38.0,
-                  floor_grid: bool = True) -> np.ndarray:
+                  floor_grid: bool = True,
+                  eye: Optional[Sequence[float]] = None,
+                  target: Optional[Sequence[float]] = None) -> np.ndarray:
     """Render one view.
 
     ``parts``: [{"positions": (N,3) world space, "tris": (M,3),
                  "colors": (M,3) per-face RGB, "uv": optional, "metallic": float}]
+    ``size``: int (square) or ``(width, height)`` tuple.
+    ``eye``/``target``: explicit camera placement; when omitted the camera is
+    auto-fitted along ``direction``.
     ``mode``: "shaded" | "wireframe" | "flat"
     """
+    if isinstance(size, (tuple, list)):
+        w, h = int(size[0]), int(size[1])
+    else:
+        w = h = int(size)
     all_pts = np.vstack([p["positions"] for p in parts])
     lo, hi = all_pts.min(axis=0), all_pts.max(axis=0)
     d = normalize(np.asarray(direction, dtype=np.float64))
-    eye, target = fit_view(lo, hi, d, extra_margin=1.15, fov_deg=fov)
-    M, f = _camera(eye, target, fov, size)
+    if eye is None or target is None:
+        auto_eye, auto_target = fit_view(lo, hi, d, extra_margin=1.15, fov_deg=fov)
+        if eye is None:
+            eye = auto_eye
+        if target is None:
+            target = auto_target
+    eye = np.asarray(eye, dtype=np.float64)
+    target = np.asarray(target, dtype=np.float64)
+    M, f = _camera(eye, target, fov, (w, h))
 
-    img = np.zeros((size, size, 3), dtype=np.float64)
-    yy, xx = np.mgrid[0:size, 0:size]
-    t = (yy / max(size - 1, 1))
+    img = np.zeros((h, w, 3), dtype=np.float64)
+    yy, xx = np.mgrid[0:h, 0:w]
+    t = (yy / max(h - 1, 1))
     img[:] = (_BG_TOP[None, None, :] * (1 - t[..., None]) + _BG_BOTTOM[None, None, :] * t[..., None])
 
-    zbuf = np.full((size, size), np.inf)
+    zbuf = np.full((h, w), np.inf)
+    view_size = (w, h)
 
     if floor_grid:
         gspan = float(np.linalg.norm(hi - lo)) * 1.2 + 0.5
@@ -101,8 +121,8 @@ def render_meshes(parts: List[dict], size: int = 512, mode: str = "shaded",
             c = np.array([q, lo[1] - gspan, cz])
             e = np.array([q, hi[1] + gspan, cz])
             for (p0, p1) in ((a, b), (c, e)):
-                pa, za, va = _project(p0[None, :], M, f, size)
-                pb, zb, vb = _project(p1[None, :], M, f, size)
+                pa, za, va = _project(p0[None, :], M, f, view_size)
+                pb, zb, vb = _project(p1[None, :], M, f, view_size)
                 if va[0] and vb[0]:
                     gcol = np.array([0.20, 0.22, 0.26])
                     _draw_wire_line(img, zbuf, pa[0], pb[0], gcol)
@@ -115,7 +135,7 @@ def render_meshes(parts: List[dict], size: int = 512, mode: str = "shaded",
         metallic = float(part.get("metallic", 0.0))
         if len(tris) == 0:
             continue
-        sx, z, valid = _project(pos, M, f, size)
+        sx, z, valid = _project(pos, M, f, view_size)
         if mode == "wireframe":
             wcol = np.array([0.35, 0.85, 0.95])
             for tri in tris:
@@ -130,9 +150,9 @@ def render_meshes(parts: List[dict], size: int = 512, mode: str = "shaded",
                 continue
             p2d = sx[tri]
             minx = max(int(np.floor(p2d[:, 0].min())), 0)
-            maxx = min(int(np.ceil(p2d[:, 0].max())), size - 1)
+            maxx = min(int(np.ceil(p2d[:, 0].max())), w - 1)
             miny = max(int(np.floor(p2d[:, 1].min())), 0)
-            maxy = min(int(np.ceil(p2d[:, 1].max())), size - 1)
+            maxy = min(int(np.ceil(p2d[:, 1].max())), h - 1)
             if minx > maxx or miny > maxy:
                 continue
             xs = xx[miny:maxy + 1, minx:maxx + 1].ravel()
@@ -150,7 +170,7 @@ def render_meshes(parts: List[dict], size: int = 512, mode: str = "shaded",
             if not inside.any():
                 continue
             depth = w0 * z[tri[0]] + w1 * z[tri[1]] + w2 * z[tri[2]]
-            sub = np.ravel_multi_index((ys, xs), (size, size))
+            sub = np.ravel_multi_index((ys, xs), (h, w))
             zb_flat = zbuf.ravel()
             better = inside & (depth < zb_flat[sub])
             if not better.any():

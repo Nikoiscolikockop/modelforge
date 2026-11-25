@@ -304,6 +304,8 @@ def inset_faces(mesh: Mesh, faces: Iterable[Face], thickness: float = 0.05,
                 e = l.e
                 if e not in edges_seen:
                     edges_seen.add(e)
+                    if l.next is None:
+                        continue
                     if any(lf.f not in sset for lf in e.loops):
                         boundary_edges.append((l, l.v, l.next.v))
         offset_pt: Dict[Vert, Vert] = {}
@@ -327,7 +329,12 @@ def inset_faces(mesh: Mesh, faces: Iterable[Face], thickness: float = 0.05,
             ia, ib = map_vert(a), map_vert(b)
             if ia is a and ib is b:
                 continue
-            mesh.new_face([a, b, ib, ia])
+            if ia is a:          # corner vert kept in place -> degenerate to triangle
+                mesh.new_face([a, b, ib], mat=l.f.mat)
+            elif ib is b:
+                mesh.new_face([a, b, ia], mat=l.f.mat)
+            else:
+                mesh.new_face([a, b, ib, ia], mat=l.f.mat)
         mesh.remove_faces(S)
 
     if depth != 0.0:
@@ -601,6 +608,7 @@ def orient_consistent(mesh: Mesh, make_outward: bool = True) -> int:
     import collections
 
     faces = [f for f in mesh.faces if f is not None and f.loop is not None]
+    live_ids = {id(f) for f in faces}
     visited = set()
     flips = 0
     for seed in faces:
@@ -614,8 +622,9 @@ def orient_consistent(mesh: Mesh, make_outward: bool = True) -> int:
                 e = l.e
                 for l2 in e.loops:
                     g = l2.f
-                    if g is None or g is f or id(g) in visited:
-                        continue
+                    if (g is None or g is f or id(g) in visited
+                            or id(g) not in live_ids):
+                        continue  # stale loop from a removed face
                     # inconsistent if both faces traverse the edge from the
                     # same endpoint
                     if l2.v is l.v:
@@ -630,7 +639,7 @@ def orient_consistent(mesh: Mesh, make_outward: bool = True) -> int:
         for f in faces:
             adj[id(f)] = []
         for e in mesh.edges:
-            fs = [l.f for l in e.loops if l.f is not None]
+            fs = [l.f for l in e.loops if l.f is not None and id(l.f) in live_ids]
             for i in range(len(fs)):
                 for j in range(i + 1, len(fs)):
                     adj[id(fs[i])].append(fs[j])

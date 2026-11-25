@@ -18,6 +18,26 @@ with pluggable LLM backends and an offline mock (`python -m
 modelforge.tools.agent_chat "prompt"`), and a sandboxed script runner with
 headless 4-view contact-sheet rendering for visual self-correction.
 
+v0.2 capability modules (all in the same `import modelforge as mf` namespace):
+- `mf.faces` — procedural characters with real facial geometry (sockets,
+  eyeballs/iris/pupil, brows, nose, lips, ears, hair styles, expressions,
+  sculpt brushes). `mf.faces.build_character(scene, ...)`
+- `mf.detail_kit` — panel lines, bolts, vents, greebles, wear, superdetail.
+- `mf.video` — turntable/orbit/flythrough animation -> PNG "Hyperframes"
+  frames -> MP4 (ffmpeg) or GIF, plus a ready-to-render Remotion project
+  emitter (`mf.video.export_remotion`).
+- `mf.roblox` — .rbxlx place files: models as anchored Parts (voxel + greedy
+  box merge) + modern ScreenGui UI (UICorner/UIStroke/hotbar/menu) + LocalScript.
+- `mf.unity` — .unitypackage (FBX + runtime uGUI HUD builder + editor menu).
+- `mf.unreal` — FBX + UE editor Python import script + Slate C++ HUD.
+- `mf.fbx` — raw ASCII FBX 6.1 (Unity/Unreal/Blender import).
+- `mf.drawing2d` — 2D vector canvas: SVG/PNG/sprite sheets, 5x7 pixel font,
+  gradient fills, and `extrude()` 2D->3D mesh bridge.
+
+NEW: docs/COOKBOOK.md — "The ModelForge Way": the five-beat script shape and
+copy-adapt recipes for every capability (characters, detail, video, Roblox,
+Unity, Unreal, 2D, chatbot backends).
+
 JS edition: the same modeling API compiled for the browser — `js/modelforge.js`
 (dependency-free mesh kernel, primitives, lathe/tube, extrude, Catmull-Clark,
 mirror, displacement, procedural canvas textures), `js/mf-three.js` (three.js
@@ -30,6 +50,7 @@ Guides: docs/AI_STUDIO.md (Google AI Studio) and docs/CHATBOT_PLUGIN.md
 
 Key docs:
 - AI_SDK_SPEC.md — the complete, token-efficient API contract for agents
+- docs/COOKBOOK.md — "The ModelForge Way": patterns + full recipes
 - docs/ARCHITECTURE.md — stack justification, data structures, AI loop
 - docs/AI_SYSTEM_PROMPT.md — paste-ready chatbot system prompt
 - examples/ — six end-to-end builds (gearbox, lantern, bust, helmet,

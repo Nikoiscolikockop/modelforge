@@ -1,0 +1,11 @@
+{
+ "format": "modelforge-hyperframes/1",
+ "generator": "modelforge",
+ "fps": 30,
+ "width": 960,
+ "height": 540,
+ "frames": 72,
+ "duration_s": 2.4,
+ "first_frame": "frame_%04d.png",
+ "meta": {}
+}

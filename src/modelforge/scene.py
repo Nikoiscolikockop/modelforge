@@ -54,12 +54,19 @@ class MeshObject:
 
     def rotate(self, axis: str = "z", angle: float = 0.0,
                origin: Optional[Sequence[float]] = None) -> "MeshObject":
+        """Rotate by ``angle`` **radians** about ``axis`` (use rotate_deg for degrees)."""
         fn = {"x": rot_x, "y": rot_y, "z": rot_z}[axis.lower()]
         R = fn(angle)
         if origin is not None:
             o = np.asarray(origin, dtype=np.float64)
             return self.transform(translation_matrix(o) @ R @ translation_matrix(-o))
         return self.transform(R)
+
+    def rotate_deg(self, axis: str = "z", angle_deg: float = 0.0,
+                   origin: Optional[Sequence[float]] = None) -> "MeshObject":
+        """Rotate by ``angle_deg`` degrees (convenience wrapper over rotate)."""
+        import math as _math
+        return self.rotate(axis, _math.radians(angle_deg), origin=origin)
 
     def scale(self, sx: float, sy: Optional[float] = None, sz: Optional[float] = None,
               origin: Optional[Sequence[float]] = None) -> "MeshObject":
@@ -305,6 +312,48 @@ class Scene:
                 json.dump(self.to_dict(), fh, indent=1)
             return path
         raise ValueError(f"unknown export format {fmt!r}")
+
+    # -- game-engine / media exports (v0.2) -----------------------------------
+
+    def export_rbxlx(self, path: str, resolution: int = 20,
+                     include_baseplate: bool = True, spawn: bool = True,
+                     ui_style: str = "modern_dark",
+                     only: Optional[Sequence[str]] = None) -> str:
+        """Roblox Studio place file (anchored Parts + modern UI)."""
+        from .roblox import export_rbxlx as _rbx
+
+        return _rbx(self, path, resolution=resolution,
+                    include_baseplate=include_baseplate, spawn=spawn,
+                    ui_style=ui_style, only=only)
+
+    def export_fbx(self, path: str, only: Optional[Sequence[str]] = None,
+                   scale: float = 100.0) -> str:
+        """ASCII FBX 6.1 (Unity/Unreal/Blender import; cm, Z-up)."""
+        from .fbx import export_fbx as _fbx
+
+        return _fbx(self, path, only=only, scale=scale)
+
+    def export_unity_package(self, path: str, model_name: str = "MF_Model",
+                             include_ui: bool = True) -> str:
+        """Unity .unitypackage: FBX + runtime uGUI HUD + editor menu."""
+        from .unity import export_unity_package as _upkg
+
+        return _upkg(self, path, model_name=model_name, include_ui=include_ui)
+
+    def export_unreal(self, out_dir: str, name: str = "MF_Model",
+                      include_ui: bool = True,
+                      only: Optional[Sequence[str]] = None) -> str:
+        """Unreal folder: FBX + editor Python import script + Slate HUD."""
+        from .unreal import export_unreal as _ue
+
+        return _ue(self, out_dir, name=name, include_ui=include_ui, only=only)
+
+    def render_video(self, out_path: str, frames: int = 90, fps: int = 30,
+                     size: Tuple[int, int] = (1280, 720)) -> Dict:
+        """360-degree turntable MP4 (see modelforge.video for full control)."""
+        from .video import turntable
+
+        return turntable(self, out_path, frames=frames, fps=fps, size=size)
 
     def _merged_mesh(self) -> Mesh:
         merged = Mesh(self.name)
