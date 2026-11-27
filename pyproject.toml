@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68", "wheel", "pybind11>=2.11"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modelforge3d"
+version = "1.0.0"
+description = "AI-native 3D modeling engine and Python SDK: half-edge topology kernel, non-destructive modifiers, exact booleans, curves/surfaces, PBR glTF export, headless AI feedback renders, and MCP/chatbot tooling."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "ModelForge Contributors" }]
+keywords = ["3d", "mesh", "halfedge", "bmesh", "ai", "agents", "mcp", "llm", "gltf", "glb", "procedural", "geometry"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: C++",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=9.0",
+]
+
+[project.optional-dependencies]
+booleans = ["manifold3d>=2.3"]
+native = ["pybind11>=2.11"]
+dev = ["pytest>=7", "trimesh>=4", "manifold3d>=2.3", "pybind11>=2.11"]
+mcp = []
+
+[project.scripts]
+modelforge = "modelforge.tools.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/YOUR_USERNAME/modelforge"
+Documentation = "https://github.com/YOUR_USERNAME/modelforge/blob/main/AI_SDK_SPEC.md"
+Issues = "https://github.com/YOUR_USERNAME/modelforge/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+modelforge = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
