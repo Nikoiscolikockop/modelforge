@@ -1,52 +1,47 @@
-# llms.txt — ModelForge
+# ModelForge
 
-> ModelForge is an AI-native, open-source 3D modeling engine & Python SDK.
-> pip install git+https://github.com/YOUR_USERNAME/modelforge.git
+> AI-native 3D/2D modeling engine for Python: the AI writes Python, ModelForge is the Blender.
+> Install: `pip install git+https://github.com/Nikoiscolikockop/modelforge.git`
 
-The engine is a half-edge (BMesh-style) topology kernel in Python/NumPy with
-optional C++ accelerator kernels (pybind11). It exists so LLM agents can build
-**production-quality 3D assets from code** — using real topological operations
-(extrude, inset, bevel with segments/profile, loop cut, bridge, bisect,
-weld, dissolve), surface generators (lathe, loft, sweep with twist/taper,
-pipe), Catmull-Clark subdivision with edge creases, exact CSG booleans
-(manifold3d) with a voxel fallback, voxel remeshing, smart UV unwrapping, a
-PBR material node graph with procedural baking, armature rigging with
-automatic weights — and export .glb/.obj/.stl plus FIFA/EA Sports .rx3
-containers (community-documented format, DXT1/DXT5 texture compression,
-FIFA vertex descriptors — for face/kit/model modding; see
-`modelforge.exporters.rx3`). Characters: `modelforge.character.
-build_character(scene, name, preset="casual_female")` builds a full
-proportioned humanoid (head, hair, jacket, jeans, shoes) in one call.
-Game engines: `exporters.export_rbxlx` (Roblox places), `export_unity`
-(.obj + .mat Assets folders), `export_unreal` (Content folders). 2D:
-`modelforge.twod` (SVG scene renders + gear/star/circle profiles that
-extrude into solids).
+## What ModelForge is
 
-AI integration: an MCP stdio server (`modelforge serve-mcp`), a chatbot CLI
-with pluggable LLM backends and an offline mock (`python -m
-modelforge.tools.agent_chat "prompt"`), and a sandboxed script runner with
-headless 4-view contact-sheet rendering for visual self-correction.
+ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no heavy dependencies: a chatbot AI simply does `import modelforge` and generates models, scenes, renders, videos, games and documents purely with Python code - ModelForge is the Blender that the AI programs against. It ships a fluent scene builder (`modelforge.new_scene()`), a BMesh-style mesh kernel (extrude, inset, bevel, bridge, solidify, Catmull-Clark subdivision, Laplacian smooth), curves (Bezier, NURBS, loft, lathe, sweep), a non-destructive modifier stack, armatures with linear-blend skinning, a software renderer and exporters (OBJ, STL, GLB, JSON). Feature modules add high-detail heads and faces with procedural skin/iris textures, 2D vector and pixel graphics, MP4 video output (plus a Remotion bundle pipeline), Roblox `.rbxlx` places with modern UI, Unity and Unreal export pipelines, and FIFA-style RX3 asset packages with DDS textures.
 
-JS edition: the same modeling API compiled for the browser — `js/modelforge.js`
-(dependency-free mesh kernel, primitives, lathe/tube, extrude, Catmull-Clark,
-mirror, displacement, procedural canvas textures), `js/mf-three.js` (three.js
-PBR adapter + colliders), `js/game_kit.js` (first-person controller, gravity,
-gem pickups, win screens) and `js/chatbot_bridge.js` (`ModelForgePlay.mount /
-.game / .snapshot / .examples`). Serve from jsDelivr:
-`https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/modelforge.js`.
-Guides: docs/AI_STUDIO.md (Google AI Studio) and docs/CHATBOT_PLUGIN.md
-(any chatbot website). Reference playable demo: web/game.html.
+## Module map
 
-Key docs:
-- AI_SDK_SPEC.md — the complete, token-efficient API contract for agents
-- docs/ARCHITECTURE.md — stack justification, data structures, AI loop
-- docs/AI_SYSTEM_PROMPT.md — paste-ready chatbot system prompt
-- examples/ — six end-to-end builds (gearbox, lantern, bust, helmet,
-  pavilion, quickstart) with contact-sheet previews in docs/images
+- `modelforge` (top level): fluent SDK - `new_scene()` returns a builder; also re-exports `Scene`, `Object`, `Camera`, `Light`, `Material` and the `export_*` functions.
+- `modelforge.core.matrix`: 4x4 matrix math - identity, translate, scale, rotate XYZ, multiply, apply to point, look_at, perspective.
+- `modelforge.core.noise`: seeded simplex noise - `simplex2`, `simplex3`, `fbm2` (fractal Brownian motion).
+- `modelforge.core.mesh`: the BMesh-style kernel `Mesh(verts, faces)` - copy/transform/translate/scale/rotate, concat, triangulate, normals, merge_vertices, flip/recalc normals, extrude_region, inset_faces, bevel_faces, bridge, solidify, Catmull-Clark subdivide, smooth, manifold checks, edges, merge_meshes.
+- `modelforge.core.primitives`: ready-made meshes - cube, plane, grid, circle, sphere, icosphere, cylinder, cone, torus.
+- `modelforge.core.curves`: `BezierCurve`, `NURBSCurve`, plus `loft`, `lathe`, `sweep` surface builders returning `Mesh`.
+- `modelforge.core.modifiers`: non-destructive stack - Subdivide, Smooth, Mirror, Array, Solidify, Displace; each `.apply(mesh)` returns a new `Mesh`.
+- `modelforge.core.material`: `Material(name, base_color, metalness, roughness, emission)`.
+- `modelforge.core.scene`: the document model - `Object`, `Camera`, `Light`, `Scene` with `describe()`, `validate()`, `to_dict()` / `from_dict()`.
+- `modelforge.core.armature`: `Bone`, `Armature` with `add_bone`, `pose`, and linear-blend-skinning `apply(mesh, weights)`.
+- `modelforge.export`: `export_obj`, `export_stl`, `export_glb`, `export_json` - each accepts a Scene, Object or Mesh.
+- `modelforge.render.renderer`: software renderer - `render(scene, path, width, height, bg, mode)` to PNG and `render_to_rgb_array`.
+- `modelforge.detail`: high-detail modeling - `make_head`, `add_face`, `sculpt_detail`, `add_wrinkles`, `displace`, procedural `skin_texture` / `iris_texture` / `jersey_texture`, `rows_to_png`, `hex_to_rgb`.
+- `modelforge.twod`: 2D graphics - `VectorDrawing` (SVG/PNG), `Sprite` pixel canvas, `make_character_sprite`, `sprite_sheet`, `export_sprite_png`, `Tilemap` (SVG/PNG/JSON, heightmap generation).
+- `modelforge.video`: animation and MP4 - `Animation` + `Track` keyframes, `VideoRenderer` (pure-Python MJPEG MP4 when Pillow is present, PPM frames + ffmpeg script otherwise), `remotion_bundle` for a React-Remotion render pipeline, `MP4Writer`.
+- `modelforge.roblox`: `.rbxlx` place builder - `RobloxPlace` parts/spawn/lights/scripts, `ScreenGui`/`Frame`/`TextLabel`/`TextButton`/`UICorner`/`UIGradient` modern UI, `mesh_to_parts` voxelizer, `add_mesh_to_place`, `game_template`.
+- `modelforge.unity`: `UnityExporter` (OBJs + generated `ModelForgeSceneBuilder.cs` MenuItem + Canvas UI + README) and `UnityUI` builder.
+- `modelforge.unreal`: `UnrealExporter` (OBJs + Unreal Python import script with materials and UMG HUD) and `UMGSpec` builder.
+- `modelforge.rx3`: FIFA-style asset packages - `RX3Package` (mesh/material/texture chunks), `DDSWriter`/`DDSReader`, `make_player_kit`, `make_stadium_banner`.
 
-Conventions: Z-up, meters, right-handed; ngons allowed; glTF exporter
-converts to Y-up. Coordinate grounding: `obj.sit_on(z)`,
-`obj.snap_to(other, face=...)`, `scene.check_intersections(a, b)`.
+## Golden rules for AI agents
 
-Known limitations: bevels on rim edges meeting ngon caps; booleans need
-closed manifolds; voxel remesh volume ~3-7% low at res 32-64.
+1. Always start from the fluent API: `import modelforge`, then `b = modelforge.new_scene()`, then `b.add_cube('Box', size=1.0)`, `handle.move(1, 0, 0)`, `handle.subdivide(1)`. Every `add_*` call returns a handle whose fluent methods all return the handle.
+2. Always ground spatially: check `handle.bbox()` after placing, and call `print(b.describe())` plus `problems = b.validate()` before every export. Fix every problem in the list; an empty list means the scene is sane.
+3. Export and render through the builder: `b.export('out/model.glb')` picks the format from the extension (`.obj` / `.stl` / `.glb` / `.json`), and `b.render('out/render.png')` writes a preview image the user can look at.
+4. Copy the closest script in `examples/` as a template and adapt it instead of writing from scratch - the examples show the full self-check loop.
+5. Heavy feature modules are lazy imports: plain `import modelforge` is always fast and safe; use `modelforge.detail`, `modelforge.roblox`, `modelforge.video`, `modelforge.twod`, `modelforge.unity`, `modelforge.unreal`, `modelforge.rx3` only when the task needs them.
+
+## Key documents
+
+- `AI_SDK_SPEC.md` - complete token-efficient API reference; start here.
+- `docs/MODELFORGE_WAY.md` - the modeling philosophy tutorial with three fully worked examples.
+- `docs/CHATBOT_INTEGRATION.md` - plug ModelForge into any chatbot website: sandbox, self-repair loop, export cheat sheet.
+- `docs/GOOGLE_AI_STUDIO.md` - run the single-file bundle (`bundle/modelforge_bundle.py`) in Google AI Studio or any notebook.
+- `docs/ARCHITECTURE.md` - data flow, module responsibilities and design principles.
+- `examples/` - nine runnable end-to-end scripts covering every output format.

@@ -1,53 +1,60 @@
 [build-system]
-requires = ["setuptools>=68", "wheel", "pybind11>=2.11"]
+requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "modelforge3d"
-version = "1.0.0"
-description = "AI-native 3D modeling engine and Python SDK: half-edge topology kernel, non-destructive modifiers, exact booleans, curves/surfaces, PBR glTF export, headless AI feedback renders, and MCP/chatbot tooling."
+name = "modelforge"
+version = "0.1.0"
+description = "AI-native 3D/2D modeling engine - the AI writes Python, ModelForge is the Blender"
 readme = "README.md"
-requires-python = ">=3.9"
-license = "MIT"
-authors = [{ name = "ModelForge Contributors" }]
-keywords = ["3d", "mesh", "halfedge", "bmesh", "ai", "agents", "mcp", "llm", "gltf", "glb", "procedural", "geometry"]
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "ModelForge Contributors"},
+]
+keywords = [
+    "3d",
+    "modeling",
+    "mesh",
+    "procedural",
+    "ai",
+    "agents",
+    "llm",
+    "rendering",
+    "roblox",
+    "unity",
+    "unreal",
+    "glb",
+    "obj",
+    "stl",
+    "video",
+    "svg",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: C++",
     "Topic :: Multimedia :: Graphics :: 3D Modeling",
+    "Topic :: Multimedia :: Graphics :: 3D Rendering",
     "Topic :: Scientific/Engineering :: Visualization",
-]
-dependencies = [
-    "numpy>=1.24",
-    "pillow>=9.0",
+    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
 [project.optional-dependencies]
-booleans = ["manifold3d>=2.3"]
-native = ["pybind11>=2.11"]
-dev = ["pytest>=7", "trimesh>=4", "manifold3d>=2.3", "pybind11>=2.11"]
-mcp = []
-
-[project.scripts]
-modelforge = "modelforge.tools.cli:main"
+render = ["pillow>=9.0"]
+video = ["pillow>=9.0"]
 
 [project.urls]
-Homepage = "https://github.com/YOUR_USERNAME/modelforge"
-Documentation = "https://github.com/YOUR_USERNAME/modelforge/blob/main/AI_SDK_SPEC.md"
-Issues = "https://github.com/YOUR_USERNAME/modelforge/issues"
+Homepage = "https://github.com/Nikoiscolikockop/modelforge"
+Documentation = "https://github.com/Nikoiscolikockop/modelforge/tree/main/docs"
+Issues = "https://github.com/Nikoiscolikockop/modelforge/issues"
 
 [tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-modelforge = ["py.typed"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-q"
+include = ["modelforge*"]

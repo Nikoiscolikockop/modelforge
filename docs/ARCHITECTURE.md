@@ -1,148 +1,87 @@
 # Architecture
 
-> Stack justification, data-structure diagrams and the AI feedback loop.
+How ModelForge is put together and why.
 
-## 1. Technology stack: what shipped and why
-
-| Layer | Choice | Why |
-| --- | --- | --- |
-| Geometry kernel | **Python + NumPy, half-edge topology** | AI sandboxes are ephemeral and often have **no compiler**; the engine must `pip install` and run anywhere (verified: pure-Python install works without gcc). Topology also lives where agents can introspect it. |
-| Numeric hot kernels | **C++17 + pybind11** (optional, `native/modelforge_native.cpp`) | Welding grid, area-weighted normals, batched Möller–Trumbore raycasts and closest-point queries are 10–100× faster in C++. C++ was chosen over Rust/PyO3 because a C++ toolchain is universally present (gcc/clang preinstalled everywhere; verified here on gcc 14.2), needs no cargo, and the kernels are **stateless** (raw spans in, arrays out) which keeps the ABI surface safe. The kernel ships with identical NumPy fallbacks (`modelforge/native.py` dispatches automatically). |
-| Exact CSG | **manifold3d** (pure wheel, no deps) | Industry-grade exact booleans on manifold meshes; a voxel surface-nets fallback ships in-repo for environments without it. |
-| Headless rendering | **NumPy z-buffer rasterizer** | AI feedback loop must run CPU-only with zero GPU/display. Renders shaded 4-view contact sheets in ~0.2 s. |
-| Interactive preview | **self-contained HTML/three.js** (roadmap item) + the contact sheet | glTF is the interchange format; any three.js viewer consumes our `.glb`. |
-| Tests | pytest; exporter round-trips validated with **trimesh** | Independent implementation checks our GLB/OBJ/STL. |
-
-**Why not a Rust-only or C++-only core?** The #1 deployment target is a
-chatbot sandbox: `pip install git+https://github.com/...` must never require a
-toolchain. The Python kernel is canonical; the native extension is a
-best-effort accelerator that degrades silently. This is the reverse of the
-classic game-engine tradeoff, and it is the right one for an AI-native tool.
-
-## 2. Half-edge (BMesh-style) data structure
+## Data flow
 
 ```
-Mesh
- ├── verts: [Vert]            Vert
- │      each: co, index,       ├── co (np,3), index
- │      edges[], smooth       ├── edges: [Edge]   (fan)
- ├── edges: [Edge]            └── is_boundary (derived)
- │      each: v0, v1,
- │      loops: [Loop]  ───────┐ every half-edge use of this edge (≤2 = manifold)
- │      crease, sharp, seam   │
- ├── faces: [Face]            Loop (half-edge)
- │      each: loop,           ├── v (corner vertex), e (edge), f (face)
- │      mat, smooth, select   ├── next, prev   (walk the face ring)
- └── _edge_map (v0,v1)->Edge  ├── uv (per-corner UVs)
-                              └── radial: e.loops list  (walk around the edge)
-
-Face.normal()  = Newell normal (works for ngons)
-Edge.is_boundary = len(loops) == 1
-Mesh.is_manifold = all edges ≤ 2 loops ∧ no vertex > 2 boundary edges
-Mesh.is_watertight = manifold ∧ every edge has exactly 2 faces
-Mesh.volume = Σ dot(p0, p1×p2)/6 over fan triangles   (positive = outward)
+                        +------------------------+
+                        |   Chatbot AI (LLM)     |
+                        |  writes Python code    |
+                        +-----------+------------+
+                                    |
+                                    v
++-------------------------------------------------------------------------------+
+|                          Python process (sandbox)                             |
+|                                                                               |
+|   import modelforge                                                           |
+|   b = modelforge.new_scene()                                                  |
+|        |                                                                      |
+|        v                                                                      |
+|   +------------------+   add_cube() -> Handle        +--------------------+      |
+|   |  SceneBuilder    | ----------------------------> |      Scene         |      |
+|   |  (fluent SDK)    |   handle.move/.rotate/.scale   | Object/Camera/     |      |
+|   +------------------+        |                        | Light/Material     |      |
+|           |                   |                        +---------+----------+      |
+|           v                   v                                  |             |
+|   +------------------------------------------------+             |             |
+|   |               modelforge.core                  |             |             |
+|   |  primitives -> Mesh kernel -> curves ->        |             |             |
+|   |  modifiers -> matrix/noise -> armature         |             |             |
+|   +------------------------+-----------------------+             |             |
+|                            |                                     |             |
+|     describe()/validate()  |  meshes                             |             |
+|                            v                                     v             |
+|   +----------+  +----------+  +--------+  +------+  +-----+  +---------+     |
+|   | render   |  | export   |  | detail |  | twod |  |video|  | roblox/ |     |
+|   | renderer |  | obj/stl/ |  | heads/ |  | svg/ |  |mp4/ |  | unity/  |     |
+|   | png/rgb  |  | glb/json |  | faces/ |  |png/  |  |remo-|  | unreal/ |     |
+|   |          |  |          |  |textures|  |json  |  |tion |  | rx3     |     |
+|   +----+-----+  +----+-----+  +---+----+  +--+---+  +--+--+  +----+----+     |
+|        |             |            |          |         |          |          |
+|        v             v            v          v         v          v          |
+|   render.png    model.glb    face.glb    logo.svg  intro.mp4  game.rbxlx      |
+|   frames/       model.obj    skin.png    map.json  bundle/    kit.rx3         |
+|                 part.stl     sheet.png              (npm)      unity/ unreal/  |
+|                                                                               |
++-------------------------------------------------------------------------------+
+                                    |
+                                    v
+                     out/  ->  files shown to the user
+                     (render.png first, then the deliverables)
 ```
 
-Two low-level edits power most high-level ops:
+The AI never touches the renderer, exporters or feature modules directly - it composes a `Scene` through the fluent SDK, and the scene fans out to every output pipeline. `describe()` and `validate()` close the loop by letting the AI "see" what it built before shipping files.
 
-* `split_edge(e, t)` — inserts a vertex, rewires **all** adjacent face rings.
-* `split_face(f, va, vb)` — cyclic-range polygon split into two faces.
-* `replace_face_verts(f, verts)` — rebuilds a face's ring in place (bevels).
+## Module responsibilities
 
-## 3. Modifier stack (non-destructive)
+| Module | Responsibility |
+|---|---|
+| `modelforge` (top level) | Fluent SDK: `new_scene()` builder, handle objects, re-exports of `Scene`/`Object`/`Camera`/`Light`/`Material`/`export_*`. The only API most AIs need. |
+| `modelforge.core.matrix` | 4x4 matrices: identity/translate/scale/rotate, multiply, apply, look_at, perspective. |
+| `modelforge.core.noise` | Seeded simplex and fbm noise used by displacement, sculpting, textures and heightmaps. |
+| `modelforge.core.mesh` | The BMesh-style kernel: `Mesh(verts, faces)` with extrude/inset/bevel/bridge/solidify, Catmull-Clark subdivision, Laplacian smooth, normals, welding, manifold checks, merging. |
+| `modelforge.core.primitives` | Nine ready-made meshes (cube, plane, grid, circle, sphere, icosphere, cylinder, cone, torus). |
+| `modelforge.core.curves` | `BezierCurve`, `NURBSCurve` and the `loft`/`lathe`/`sweep` surface builders that return meshes. |
+| `modelforge.core.modifiers` | Non-destructive stack objects (`Subdivide`, `Smooth`, `Mirror`, `Array`, `Solidify`, `Displace`); `.apply(mesh)` returns a new mesh. |
+| `modelforge.core.material` | PBR-style `Material` (base color, metalness, roughness, emission). |
+| `modelforge.core.scene` | Document model: `Object`, `Camera`, `Light`, `Scene` with `describe()`, `validate()`, JSON round trip. |
+| `modelforge.core.armature` | `Bone`/`Armature` with pose matrices and linear-blend-skinning deformation. |
+| `modelforge.export` | `export_obj` / `export_stl` / `export_glb` / `export_json`, each accepting Scene, Object or Mesh. |
+| `modelforge.render.renderer` | Software renderer: `render()` to PNG and `render_to_rgb_array()` for embedding. |
+| `modelforge.detail` | High-detail modeling: `make_head`, `add_face`, `sculpt_detail`, `add_wrinkles`, `displace`, procedural skin/iris/jersey textures, `rows_to_png`. |
+| `modelforge.twod` | 2D: `VectorDrawing` (SVG/PNG), pixel `Sprite`, character sprites, sprite sheets, `Tilemap` with heightmap generation. |
+| `modelforge.video` | `Animation`/`Track` keyframes, `VideoRenderer` (MJPEG MP4 via Pillow, PPM + ffmpeg script fallback), `remotion_bundle`, low-level `MP4Writer`. |
+| `modelforge.roblox` | `.rbxlx` places: parts/spawn/lights/scripts, `ScreenGui` UI tree, `mesh_to_parts` voxelizer, `game_template`. |
+| `modelforge.unity` | OBJ assets + generated `ModelForgeSceneBuilder.cs` (`MenuItem` rebuilds meshes and Canvas UI) + `UnityUI` description. |
+| `modelforge.unreal` | OBJ assets + Unreal Python import script (AssetImportTask, spawn_actor_from_object, MaterialEditingLibrary, UMG HUD) + `UMGSpec` description. |
+| `modelforge.rx3` | FIFA-style `.rx3` chunk archives, `DDSWriter`/`DDSReader`, `make_player_kit`, `make_stadium_banner`. |
 
-```
-MeshObject
- ├── mesh (base geometry, destructively edited via Selection ops)
- ├── modifiers: [Modifier(kind, params)]      ordered
- │     SUBSURF      Catmull-Clark, edge creases (1.0 = infinitely sharp),
- │     MIRROR       half → weld plane, drops interior plane faces
- │     ARRAY        linear / radial / curve distribution
- │     SOLIDIFY     inner shell + rim stitching
- │     SMOOTH       Laplacian / Taubin λ|μ
- │     DISPLACE     procedural noise along smooth normals
- │     SHRINKWRAP   closest-point snap onto a target
- │     LATTICE      tricubic-Bezier FFD
- │     TRIANGULATE  ear clipping
- └── evaluated() = deep copy → apply stack in order → export/render
-```
+## Design principles
 
-Catmull-Clark: face points = centroid; edge points = (a+b+f₁+f₂)/4 (midpoint
-when boundary or crease ≥ 1); vertex points = **(Q + 2R + (n−3)v)/n** (weights
-sum to 1 — affine invariant; child creases halve unless 1.0).
-
-## 4. The AI feedback loop
-
-```
-          ┌────────────────────────────────────────────────┐
-          │  LLM (+ AI_SDK_SPEC.md context, system prompt) │
-          └───────────────┬────────────────────────────────┘
-                          │ writes ONE python build script
-                          ▼
-             ┌────────────────────────┐
-             │ sandbox.run_build_script│  import whitelist, SIGALRM timeout,
-             │ (tools/sandbox.py)     │  stdout capture, Scene adoption
-             └───────────┬────────────┘
-                         │ Scene
-        ┌────────────────┼─────────────────────────┐
-        ▼                ▼                         ▼
-  scene.summary()  scene.snapshot()        scene.export("model.glb")
-  (V/F, manifold,  (front/side/persp/       (PBR glTF → trimesh-validated)
-   bboxes)          wireframe contact sheet)
-        │                │
-        └───────┬────────┘
-                ▼
-   agent critiques text + image → fixes script → loops
-```
-
-The same loop is exposed three ways:
-
-1. **MCP server** (`modelforge serve-mcp`): `run_modelforge_script`,
-   `get_scene_state`, `render_snapshot` (returns base64 PNG), `export_model`,
-   `clear_scene` — any MCP client can drive a live scene step-by-step.
-2. **Chatbot CLI** (`python -m modelforge.tools.agent_chat "..."`) with pluggable
-   backends (openai-compatible / anthropic / ollama / z-ai / offline mock),
-   error-fix loops and optional vision critique.
-3. **Plain scripts**: agents that execute code simply `import modelforge`.
-
-## 5. Module map
-
-```
-src/modelforge/
-├── halfedge.py        # the kernel (this is the product)
-├── primitives.py      # quad-correct primitive generators
-├── curves.py          # Bezier / NURBS / poly curves, frames
-├── surfaces.py        # lathe / loft / sweep / pipe / extrude_polygon
-├── meshops/topo.py    # extrude inset bevel loop_cut bridge bisect weld dissolve ...
-├── modifiers.py       # non-destructive stack
-├── booleans.py        # manifold3d CSG + voxel fallback + voxel remesh
-├── unwrap.py          # smart UV (axis clusters + atlas packing)
-├── materials.py       # PBR materials + procedural node graph + baking
-├── armature.py        # bones + automatic skin weights
-├── scene.py           # scene graph, grounding helpers, export/snapshot
-├── selectors.py       # semantic selection DSL + fluent editing
-├── native.py          # optional C++ kernel dispatch (fallbacks included)
-├── spatial.py         # grids, raycasts, closest points, mesh-mesh tests
-├── noise.py           # value / perlin / fbm / voronoi / checker
-├── mathutils.py       # vec/mat, frames, decompose, ear-clip helpers
-├── render/            # numpy z-buffer rasterizer + contact sheets
-├── exporters/         # glTF/GLB (PBR+skin), OBJ, STL
-├── tools/             # cli, sandbox, mcp_server, agent_chat, loaders
-└── helpers/           # mechanical / architectural / organic kits
-native/modelforge_native.cpp   # optional C++17/pybind11 accelerator
-tests/                        # kernel + ops + export round-trip suite
-examples/                     # 6 end-to-end builds (see docs/images)
-```
-
-## 6. Verified invariants (test suite)
-
-* Primitives: watertight, orientation-consistent, positive signed volume,
-  correct genus (torus = 1).
-* Ops: extrude/inset/bevel/loop-cut/bridge/bisect preserve manifoldness and
-  watertightness on quad-dominant inputs; volumes match analytic values
-  (cube extrude → 1.5, bisect → 0.5, frustum, sphere, ...).
-* Catmull-Clark: convergent volumes, hull-respecting, crease 1.0 stays sharp.
-* Booleans: exact volumes (0.216 intersect of overlapping cubes), watertight
-  results, organic sphere fusion.
-* glTF: parsed back with trimesh — vertex/face counts, materials, embedded
-  texture, skin joints + inverse bind matrices.
+1. **Stdlib-only core.** `modelforge.core`, `modelforge.export` and the fluent SDK import nothing outside the standard library, so `import modelforge` is instant, sandbox-safe and bundle-friendly. Pillow only unlocks PNG textures and MP4 muxing; without it every feature degrades to a stdlib fallback (PPM frames + generated ffmpeg script) instead of failing.
+2. **Lazy feature imports.** `modelforge.detail`, `.twod`, `.video`, `.roblox`, `.unity`, `.unreal` and `.rx3` load only when touched. Plain `import modelforge` stays fast for chatbot sandboxes, and the single-file bundle stays small enough to paste into notebooks.
+3. **Non-destructive modifiers.** Modifier objects and handle modifier calls return new meshes; the input geometry is never silently mutated. In-place transforms exist only where they read naturally (`mesh.translate(dx, dy, dz)` chains and returns `self`), and `Mesh.copy()` gives explicit control.
+4. **Spatial grounding everywhere.** `handle.bbox`, `b.bbox(name)`, `b.describe()` and `b.validate()` exist so an AI that cannot see the scene can still verify sizes, placements and structural sanity before export. The intended loop is run -> describe -> validate -> fix -> export.
+5. **Everything is Python.** No GUI, no hidden state files, no daemon. A scene is a Python object graph serializable with `Scene.to_dict()` / `Scene.from_dict()`, so chatbots can store, diff and regenerate scenes the same way they handle any other code.
+6. **Output through files.** Every pipeline (renderer, exporters, roblox/unity/unreal/rx3, video, 2D) writes into the user-chosen path, conventionally `out/`. That single convention is what makes sandbox collection, UI galleries and CI checks trivial.

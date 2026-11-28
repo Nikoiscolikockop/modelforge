@@ -1,166 +1,118 @@
-# ModelForge — AI-native 3D modeling engine & Python SDK
+# ModelForge
 
-<p align="center">
-  <img src="docs/images/helmet.png" width="49%" alt="battle-worn helmet — generated and rendered by ModelForge"/>
-  <img src="docs/images/gearbox.png" width="49%" alt="gearbox assembly — generated and rendered by ModelForge"/>
-</p>
+**The AI writes Python. ModelForge IS the Blender.**
 
-**ModelForge** lets AI agents build *production-quality* 3D assets from Python
-code — not stacks of primitives. It is a half-edge (BMesh-style) topology
-kernel with real modeling operations, non-destructive modifiers, exact CSG
-booleans, procedural materials, rigging, and AI tooling (MCP server, sandboxed
-script execution, headless render feedback loops) so any chatbot can produce a
-downloadable `.glb`/`.obj`/`.stl`.
+ModelForge is an AI-native 3D/2D modeling engine as a pure-Python package. Chatbot AIs `import modelforge` and build complete models, scenes, renders, videos and games purely with Python code - no GUI, no heavyweight deps, no plugin installs. You get a full BMesh-style mesh kernel, a fluent scene builder, a software renderer, exporters and a family of "ship it anywhere" modules (Roblox, Unity, Unreal, FIFA-style RX3, MP4 video, 2D graphics).
+
+## Feature highlights
+
+1. **Core 3D engine** - BMesh-style kernel: `extrude_region`, `inset_faces`, `bevel_faces`, `bridge`, `solidify`, Catmull-Clark subdivision, Laplacian smooth, manifold checks; curves with `loft`/`lathe`/`sweep`; a non-destructive modifier stack (`Subdivide`, `Smooth`, `Mirror`, `Array`, `Solidify`, `Displace`); armature + linear-blend skinning; 4x4 matrix math and seeded simplex noise.
+2. **High-detail modeling & detailed faces** - `modelforge.detail`: `make_head` builds a full stylized head (~2 units tall, eyes/iris, nose, lips, brows, ears, hair), plus `sculpt_detail`, `add_wrinkles`, `add_face` and procedural skin/iris/jersey textures.
+3. **MP4 video output** - `modelforge.video`: keyframe `Animation` tracks, a pure-Python MJPEG MP4 muxer (Pillow) with a PPM + ffmpeg fallback, and a `remotion_bundle` pipeline (writes a ready-to-run React/Remotion project for programmatic video).
+4. **Roblox places + modern UI** - `modelforge.roblox`: programmatic `.rbxlx` places with parts, spawn points, lights, Lua scripts, a `ScreenGui`/`Frame`/`TextLabel`/`TextButton`/`UICorner`/`UIGradient` UI builder, a mesh-to-parts voxelizer and a complete `game_template`.
+5. **Unity export** - `modelforge.unity`: OBJ assets plus a generated `ModelForgeSceneBuilder.cs` (a `MenuItem` that rebuilds the whole scene and Canvas UI inside the editor) and a README.
+6. **Unreal export** - `modelforge.unreal`: OBJ assets plus an Unreal Python import script (`AssetImportTask`, `spawn_actor_from_object`, `MaterialEditingLibrary`, UMG WidgetBlueprint HUD) and a README.
+7. **RX3 (FIFA-style) asset packages** - `modelforge.rx3`: mesh/material/texture chunk archives, raw DDS read/write, one-call `make_player_kit` (head/body/shorts/legs + skin/jersey/number/sock textures) and `make_stadium_banner`.
+8. **2D graphics** - `modelforge.twod`: `VectorDrawing` (SVG + PNG), pixel `Sprite`s, `make_character_sprite` with front/side/top styles, `sprite_sheet`, and `Tilemap` with heightmap generation and SVG/PNG/JSON output.
+
+Everything renders and exports headlessly: run the code, get files in `out/`.
+
+## Install
 
 ```bash
-pip install git+https://github.com/YOUR_USERNAME/modelforge.git
+pip install git+https://github.com/Nikoiscolikockop/modelforge.git
 ```
 
-**And it runs in the browser with zero install** — the same engine exists as
-`js/modelforge.js` (dependency-free), with a three.js adapter and a first-person
-**game kit** so any chatbot (ChatGPT canvas, Claude artifacts, Google AI Studio,
-your own site) can output a playable game in one HTML file:
+or download the repository ZIP and install locally:
 
-```html
-<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/modelforge.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/mf-three.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/game_kit.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/YOUR_USERNAME/modelforge@main/js/chatbot_bridge.js"></script>
-<script>
-  ModelForgePlay.game("#app", ModelForgePlay.examples.gemTemple, { gemsNeeded: 6 });
-  // WASD + mouse look, gravity, AABB collision, gem pickups, torch lights, win screen
-</script>
+```bash
+pip install modelforge-main.zip
 ```
 
-Open `web/game.html` for the reference playable level (Gem Temple). Guides:
-[Google AI Studio](docs/AI_STUDIO.md) · [chatbot plugin](docs/CHATBOT_PLUGIN.md) ·
-[how to run](docs/RUN.md) · [publish to GitHub](docs/GITHUB_SETUP.md).
+Optional extras enable PNG textures and MP4 video (recommended):
 
-## Why it's different
+```bash
+pip install "modelforge[render] @ git+https://github.com/Nikoiscolikockop/modelforge.git"
+```
 
-| Typical "LLM makes 3D" | ModelForge |
-| --- | --- |
-| Stacks cubes/spheres | Half-edge topology: extrude, inset, **bevel (segments/profile)**, loop cut & slide, bridge, bisect/knife, weld, dissolve |
-| No checks | `is_manifold / is_watertight / volume / genus`, `scene.check_intersections`, bbox grounding (`snap_to`, `sit_on`) |
-| No eyes | **Headless 4-view contact sheets** (front/side/persp/wireframe) for visual self-correction, plus an MCP `render_snapshot` tool returning images |
-| One-shot | Sandbox with import whitelist + timeout, error-fix loops, pluggable LLM backends (`agent_chat.py`) |
+The core engine is standard-library only; without Pillow the renderer falls back to PPM output and the video module writes ffmpeg-ready frame scripts instead of MP4.
 
-## 30-second tour
+## Quickstart
 
 ```python
-import modelforge as pf
+import os
 
-scene = pf.Scene("Lantern")
-body = pf.surfaces.lathe([(0,0),(0.16,0),(0.20,0.28),(0.20,0.42),(0.0,0.655)], segments=48)
-for k in range(4):                                   # pierce the sides
-    import math
-    cutter = pf.primitives.cube(size=(0.5,0.16,0.26))
-    cutter.transform(pf.mathutils.axis_angle_matrix((0,0,1), math.pi/2*k)
-                     @ pf.mathutils.translation_matrix((0.14*math.cos(math.pi/2*k), 0, 0.35)))
-    body = pf.booleans.boolean(body, cutter, "difference")
-obj = scene.add("Body", body, materials=[
-    scene.material("brass", base_color=(0.72,0.55,0.22), metallic=0.95, roughness=0.3)])
-obj.sit_on(0.0)
-scene.snapshot("preview.png")   # AI visual feedback
-scene.export("lantern.glb")     # PBR glTF (Y-up, trimesh-validated)
+import modelforge
 
-# FIFA modding: export any mesh as an EA Sports .rx3 container
-from modelforge.exporters import export_rx3, Rx3Texture
-tex = Rx3Texture("diffuse", np.zeros((512, 512, 4), np.uint8))
-export_rx3([obj], "lantern.rx3", textures=[tex])   # DXT1/DXT5, FIFA descriptors
+os.makedirs('out', exist_ok=True)
 
-# FIFA-style characters: a full humanoid figure from one call
-parts = pf.character.build_character(scene, "Player", preset="casual_female")
-scene.export("player.glb")   # head, hair, jacket, shirt, jeans, shoes, eyes
+b = modelforge.new_scene()
+
+b.add_plane('Floor', size=8.0, color='#2f3542', location=(0, 0, -0.05), scale=(1, 1, 0.1))
+b.add_cylinder('MugBody', r=0.35, h=0.8, color='#e05555', location=(0, 0, 0.4))
+b.add_torus('MugHandle', R=0.18, r=0.05, color='#e05555',
+            location=(-0.47, 0, 0.45), rotation_deg=(0, 90, 0))
+
+print(b.describe())        # human-readable scene summary
+print(b.validate())        # [] means the scene is sane
+
+b.render('out/quickstart.png', width=960, height=540)
+b.export('out/quickstart.glb')
 ```
 
-## Feature map
+Two files appear in `out/`: a shaded preview PNG and a GLB any 3D app can open. Every fluent call returns a handle you can keep editing:
 
-* **Kernel** (`modelforge/halfedge.py`): verts/edges/faces/per-corner UVs, edge
-  creases, manifold/watertight validation, Euler characteristic & genus,
-  edge-loop and edge-ring walks, ear-clip triangulation, JSON round-trip.
-* **Operations** (`modelforge/meshops`): region extrude (normals/vector), inset
-  (individual + region), bevel (segments + quadratic-Bézier profile + clamping),
-  loop cut & slide, bridge edge loops (resample + align + cap), plane bisect
-  with caps, merge-by-distance, dissolve verts/edges, triangulate, orientation
-  repair.
-* **Surfaces** (`modelforge/surfaces`, `modelforge/curves`): Bézier (auto
-  handles) and NURBS, parallel-transport frames, lathe/revolve with poles,
-  lofting with resampling, sweeping with twist/taper, pipes, polygon extrusion.
-* **Modifiers** (`modelforge/modifiers`): Catmull-Clark (crease-aware, verified
-  convergent), mirror, linear/radial/curve arrays, solidify, shrinkwrap,
-  lattice FFD, Laplacian/Taubin smoothing, noise displacement.
-* **Booleans & remesh** (`modelforge/booleans`): exact CSG via `manifold3d`,
-  voxel fallback + surface-nets remesher with SDF vertex placement.
-* **Materials/UV/Rig** (`modelforge/materials`, `unwrap`, `armature`): PBR
-  metallic-roughness graph with procedural nodes (noise/voronoi/checker/mix)
-  baked to embedded glTF textures; smart UV projection with island packing;
-  bones with automatic distance-falloff weights.
-* **Humanoid characters** (`modelforge/character.py`): `build_character(scene,
-  name, preset=...)` — one call builds a proportioned figure (head, hair,
-  eyes, shirt, jacket, arms, hands, jeans, shoes) with presets
-  (`casual_female`, `casual_male`), recolorable layers, non-overlapping
-  garments, and full post-edit access to every part.
-* **Exporters**: glTF/GLB (materials, textures, skins — validated by trimesh),
-  OBJ, binary STL, native `.scene` JSON, **FIFA/EA Sports `.rx3`**
-  (section container reader/writer with DXT1/DXT5 texture compression and
-  FIFA vertex descriptors — for face/kit/model modding), and
-  **game engines**: Roblox `.rbxlx` places, Unity `Assets/` folders
-  (.obj + .mat), Unreal `Content/` folders.
-* **2D** (`modelforge/twod.py`): SVG rendering of scene projections
-  (front/side/top, 3-view sheet) plus a flat-shape kit (rect/circle/star/
-  gear profiles) that extrudes into solids via `add_extruded_polygon`.
-* **AI tooling** (`modelforge/tools`): MCP stdio server, sandboxed script
-  runner, `agent_chat.py` with openai/anthropic/ollama/z-ai/mock backends,
-  repo loader, CLI (`modelforge render|serve-mcp|spec|examples`).
-* **Optional native kernels** (`native/modelforge_native.cpp`): C++17/pybind11
-  weld/normals/raycast/closest-point; pure-NumPy fallbacks always available.
+```python
+mug = b.add_cylinder('Mug2', r=0.35, h=0.8, color='#cccccc', location=(2, 0, 0.4))
+mug.move(2.5, 1.0, 0.4).rotate(30).paint('#4f7fd9').subdivide(1).smooth()
+print(mug.bbox())
+```
 
-## Chatbot integration
+## The self-check loop (how AIs should use ModelForge)
 
-Paste [`docs/AI_SYSTEM_PROMPT.md`](docs/AI_SYSTEM_PROMPT.md) into any chatbot,
-or wire it programmatically:
+1. Build with the fluent API: `b = modelforge.new_scene()`, then `b.add_cube('Box', size=1.0)` and chain on the returned handle: `handle.move(1, 0, 0)`, `handle.rotate(30)`, `handle.resize(2, 1, 1)`, `handle.subdivide(1)`.
+2. Ground spatially: inspect `handle.bbox()` after placing objects.
+3. Check: `print(b.describe())` and `problems = b.validate()` - fix everything until the list is empty.
+4. Deliver: `b.export('out/model.glb')` (extension picks `.obj`/`.stl`/`.glb`/`.json`) and `b.render('out/render.png')`.
+
+## For AI agents
+
+If you are an LLM integrating with ModelForge, ingest these in order:
+
+- [`llms.txt`](llms.txt) - LLM ingestion index: module map, golden rules, doc links.
+- [`AI_SDK_SPEC.md`](AI_SDK_SPEC.md) - complete token-efficient API reference (signatures + one-line descriptions for every module).
+- [`docs/MODELFORGE_WAY.md`](docs/MODELFORGE_WAY.md) - the modeling philosophy tutorial with three fully worked examples (product render, detailed character face, Roblox game with UI).
+- [`docs/CHATBOT_INTEGRATION.md`](docs/CHATBOT_INTEGRATION.md) - how any chatbot website adds ModelForge as a plugin (system prompt, sandboxed execution, self-repair loop, export cheat sheet).
+- [`docs/GOOGLE_AI_STUDIO.md`](docs/GOOGLE_AI_STUDIO.md) - run the single-file `bundle/modelforge_bundle.py` in Google AI Studio or any notebook.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - data flow and module responsibilities.
+
+Golden rules in one line: `import modelforge`, build with `new_scene()`, always call `b.describe()` and `b.validate()` before export, ground placements with `handle.bbox`, and copy the closest `examples/` script as your template.
+
+## Examples
+
+| Script | What it produces |
+|---|---|
+| `examples/example_face.py` | Sculpted stylized head with lights: PNG render + GLB. |
+| `examples/example_roblox_game.py` | Obby place (`.rbxlx`) with neon platforms, modern menu UI and a leaderstats Lua script. |
+| `examples/example_unity.py` | Arena scene + Canvas HUD: OBJs + generated C# scene builder. |
+| `examples/example_unreal.py` | Same arena + UMG HUD: OBJs + Unreal Python import script. |
+| `examples/example_rx3.py` | FIFA-style player kit `.rx3` plus extracted chunk files. |
+| `examples/example_2d.py` | Vector logo (SVG/PNG), noise heightmap tilemap (SVG/PNG/JSON), character sprite sheet. |
+| `examples/example_video.py` | Orbiting-cube MP4 intro + Remotion bundle. |
+| `examples/example_full_game.py` | End-to-end showcase producing every output type plus a printed manifest. |
+
+Run any of them from the repository root:
 
 ```bash
-python -m modelforge.tools.agent_chat "make a battle-worn medieval helmet with brass trim" \
-    --backend openai --model gpt-4o --out ./out --loops 2
-modelforge serve-mcp
+python3 examples/example_face.py
 ```
-
-Agents that read files should fetch [`AI_SDK_SPEC.md`](AI_SDK_SPEC.md) — the
-complete, token-efficient API contract with 5 worked recipes.
-
-## Examples (all build, render, export — see `examples/`)
-
-| Example | Techniques |
-| --- | --- |
-| `mechanical_gearbox.py` | meshing gears (half-pitch offset), threaded bolts, bearings, bolted plate, exact CSG |
-| `ornate_lantern.py` | lathe body, boolean piercings, emissive glass, twisted handle, feet, hanging loop |
-| `character_bust.py` | lofted head, swept nose/ears, fused + subdivided, inset eyes, displaced hair |
-| `medieval_helmet.py` | bisected dome, battle-wear displacement, visor slit CSG, swept trim, rivet array, rig |
-| `pavilion.py` | fluted columns, capitals, crown molding, pediment, roof tiles, balustrade, stairs |
-| `quickstart.py` | boolean mug with swept handle |
 
 ## Tests
 
 ```bash
-pip install -e ".[dev]"
-pytest tests/ -q          # kernel invariants, ops, booleans, exports
+python -m pytest tests/ -q
 ```
-
-## Repository layout
-
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full stack
-justification, data-structure diagrams and the AI feedback loop.
-
-## Known limitations
-
-Beveling rim edges that meet ngon caps can leave non-manifold edges (quad
-bevels are fully verified); booleans require closed manifolds; the voxel
-remesher is ~3-7% volumetrically low at resolutions 32-64; `edge_loop` walks
-stop at non-quad fans. All are documented and test-marked.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
