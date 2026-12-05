@@ -169,7 +169,7 @@ class _Parser(object):
         var = self.expect('NAME').value
         self.expect('KEYWORD', 'in')
         self.expect('KEYWORD', 'range')
-        self.expect('OP', '('')
+        self.expect('OP', '(')
         start = self.parse_expression()
         stop = None
         step = None
