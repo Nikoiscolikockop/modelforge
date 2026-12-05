@@ -1,0 +1,25 @@
+# MFScript demo — a lathe vase with a swept handle, beveled details and PBR paint.
+# Run with:  python -m modelforge.script examples/vase.mf --out out
+
+scene "Vase Studio"
+
+lathe as "Body" profile=[(0.0,0.0),(0.35,0.02),(0.42,0.25),(0.30,0.6),(0.22,0.95),(0.30,1.25),(0.42,1.45),(0.38,1.5)] seg=40 color="#c96f4a" metalness=0.15 roughness=0.35
+box as "Plinth" size=(0.8,0.08,0.8) at=(0,0.04,0) color="#5b4632"
+sweep as "Handle" profile=[(0.04,0),(0.04,0.06),(0.0,0.09),(-0.04,0.06),(-0.04,0.0)] path=[(0.36,1.0,0),(0.62,1.15,0),(0.62,1.4,0),(0.36,1.5,0)] seg=32 color="#b85e3c"
+
+icosphere as "Pearl" r=0.12 at=(0,1.62,0) color="#e8d9c5" metalness=0.6 roughness=0.15
+
+material as "gold" color=(0.85,0.66,0.28) metalness=0.95 roughness=0.25
+torus as "Collar" R=0.36 r=0.03 at=(0,1.5,0) color="#d9b45c"
+paint on "Collar" material="gold"
+
+repeat 8 as i:
+    sphere as "bead_{i}" r=0.035 at=(cos(45 * i) * 0.42, 0.62 + sin(45 * i) * 0.02, sin(45 * i) * 0.42) color="#e8d9c5" metalness=0.4 roughness=0.2
+
+light kind=sun from=(-4,6,-5) color="#ffe9d0"
+light kind=point at=(2,3,2) color="#ffffff" intensity=0.8
+camera at=(2.6,1.8,2.6) look=(0,0.8,0) fov=42
+
+render "vase.png" width=900 height=900
+export "vase.glb"
+export "vase.stl"

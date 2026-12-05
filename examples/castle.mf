@@ -1,0 +1,36 @@
+# MFScript demo — a hillside castle: terrain, towers, walls, forest, gems.
+# Run with:  python -m modelforge.script examples/castle.mf --out out
+
+scene "Hillside Castle"
+
+terrain as "Hills" size=16 subdiv=32 amplitude=0.9 seed=11 water=0.25
+
+let ground_y = 0.45
+
+fn tower(name, x, z):
+    cylinder as "{name}_base" r=0.55 h=1.6 at=(x, ground_y + 0.8, z) color="#9a9186"
+    cone as "{name}_roof" r=0.7 h=1.0 at=(x, ground_y + 2.1, z) color="#7a4a3a"
+    icosphere as "{name}_flag" r=0.12 at=(x, ground_y + 2.8, z) color="#ffd166"
+
+call tower("T1", 2.6, 1.4)
+call tower("T2", -2.6, 1.4)
+
+box as "Keep" size=(3.2, 1.6, 2.2) at=(0, ground_y + 0.8, 0.6) color="#b3aa9d"
+box as "Gate" size=(1.0, 1.0, 0.25) at=(0, ground_y + 0.5, 1.75) color="#5b4632"
+torus as "GateRing" R=0.5 r=0.06 at=(0, ground_y + 1.05, 1.8) color="#d9b45c"
+
+repeat 6 as i:
+    cylinder as "post_{i}" r=0.05 h=1.0 at=(-3.2 + i * 1.28, ground_y + 0.5, 2.6) color="#6b5a45"
+
+merge as "Palisade" from=["post_0", "post_1", "post_2", "post_3", "post_4", "post_5"]
+
+scatter on "Hills" as "Forest" kind=pine count=26 seed=7 scale_min=0.7 scale_max=1.5
+scatter as "Rocks" kind=rock count=14 seed=23 extent=(14, 0, 14)
+scatter as "Gems" kind=gem count=6 layout=ring radius=6.5 color="#7fd4ff"
+
+light kind=sun from=(5, 8, -4) color="#fff2dd" intensity=1.15
+light kind=point at=(0, 4, 3) color="#ffd9a0"
+camera at=(10, 6.5, 12) look=(0, 0.8, 0) fov=48
+
+render "castle.png" width=1280 height=720
+export "castle.glb"
