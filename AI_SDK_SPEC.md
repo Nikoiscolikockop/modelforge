@@ -422,7 +422,44 @@ kit = modelforge.rx3.make_player_kit(name='striker', jersey_color='#d00000', num
 kit.save('out/striker.rx3')
 ```
 
-## 20. Self-check loop
+## 20. MFScript - the dedicated .mf scripting language
+
+For whole scenes, write an MFScript program instead of Python: it is
+token-efficient, deterministic and fails fast with line numbers.
+
+```python
+from modelforge.script import run_script, run_file
+
+manifest = run_file('examples/castle.mf', out_dir='out')
+# or: manifest = run_script(source_text, out_dir='out')
+manifest['objects'], manifest['renders'], manifest['exports'], manifest['warnings']
+```
+
+CLI: `python -m modelforge.script script.mf --out out` (prints the JSON
+manifest).  Full reference: `docs/MFSCRIPT.md`.  Language summary:
+
+- Statements (one per line): `scene "N"`, `let x = expr`,
+  `VERB as "Name" ...`, `VERB on "Name" ...`, `print expr`,
+  `repeat N as i:` / `for i in range(a, b, s):` / `if c:` / `else:`
+  blocks, `fn name(p):` + `call name(args)`, `return`, `# comments`.
+- Create verbs: `box sphere icosphere cylinder cone torus plane grid
+  circle lathe sweep terrain scatter merge`.
+- Edit verbs (target via `on "Name"` or last created):
+  `move rotate resize paint material subdiv smooth solidify mirror
+  array displace extrude inset bevel`.
+- Scene/output verbs: `light camera render export`.
+- Common kwargs: `at= rot= scale= color= r= R= h= seg= size= subdiv=
+  strength= level= thickness= faces= kind= count= seed= layout=`.
+- String interpolation `"post_{i}"`; expressions `+ - * / ( ) [ ]`,
+  math builtins `abs min max floor ceil round sqrt sin cos tan atan
+  pow int float`, scene queries `count() verts("N") faces("N")
+  exists("N") bbox("N")`, `rand()` (seeded, default 1337).
+- Caps: 500 iterations per loop, 900 objects, recursion depth 24.
+  Errors: `MFScriptSyntaxError` / `MFScriptRuntimeError` (both subclass
+  `MFScriptError`); the manifest is JSON-safe and includes `objects`,
+  `verts`, `faces`, `renders`, `exports`, `log`, `warnings`.
+
+## 21. Self-check loop
 
 Never export blind. Follow this loop every time you generate ModelForge code:
 
