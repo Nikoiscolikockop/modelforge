@@ -21,6 +21,9 @@ stays fast and optional extras never break the core::
     modelforge.unreal.UnrealExporter(...)  # Unreal OBJ + import script
     modelforge.rx3.make_player_kit()     # FIFA-style RX3 packages
     modelforge.twod / modelforge.video   # 2D assets and MP4 output
+    modelforge.script.run_file('x.mf')  # MFScript: the .mf scripting language
+    modelforge.terrain.build_terrain(b)  # procedural heightfield terrain
+    modelforge.scatter.scatter(b, ...)   # instancing: forests, rocks, gems
 """
 
 import importlib
@@ -44,10 +47,11 @@ __all__ = [
     'export_json', 'new_scene', 'SceneBuilder',
     # lazy feature modules (see __getattr__)
     'detail', 'twod', 'video', 'roblox', 'unity', 'unreal', 'rx3', 'sdk',
+    'script', 'terrain', 'scatter',
 ]
 
 _LAZY_MODULES = ('detail', 'twod', 'video', 'roblox', 'unity', 'unreal',
-                 'rx3', 'sdk')
+                 'rx3', 'sdk', 'script', 'terrain', 'scatter')
 
 
 def __getattr__(name):
