@@ -14,6 +14,8 @@ ModelForge is an AI-native 3D/2D modeling engine as a pure-Python package. Chatb
 6. **Unreal export** - `modelforge.unreal`: OBJ assets plus an Unreal Python import script (`AssetImportTask`, `spawn_actor_from_object`, `MaterialEditingLibrary`, UMG WidgetBlueprint HUD) and a README.
 7. **RX3 (FIFA-style) asset packages** - `modelforge.rx3`: mesh/material/texture chunk archives, raw DDS read/write, one-call `make_player_kit` (head/body/shorts/legs + skin/jersey/number/sock textures) and `make_stadium_banner`.
 8. **2D graphics** - `modelforge.twod`: `VectorDrawing` (SVG + PNG), pixel `Sprite`s, `make_character_sprite` with front/side/top styles, `sprite_sheet`, and `Tilemap` with heightmap generation and SVG/PNG/JSON output.
+9. **MFScript - the dedicated .mf scripting language** - `modelforge.script`: a compact, line-based, deterministic language built for AI-assisted creation. One statement per line, keyword args, `as "Name"` to create, `on "Name"` to edit, `let` variables, `repeat`/`for`/`if`/`fn` blocks, `{i}` string interpolation, plus `terrain` and `scatter` verbs. Same scenes cost 3-6x fewer tokens than Python and typos fail fast with line numbers.
+10. **Procedural terrain & instancing** - `modelforge.terrain` (seeded heightfields, water planes, height bands) and `modelforge.scatter` (deterministic scatter on surfaces/rings/grids with rock/tree/pine/bush/pillar/gem prototypes, merged or per-instance).
 
 Everything renders and exports headlessly: run the code, get files in `out/`.
 
@@ -82,6 +84,7 @@ If you are an LLM integrating with ModelForge, ingest these in order:
 - [`llms.txt`](llms.txt) - LLM ingestion index: module map, golden rules, doc links.
 - [`AI_SDK_SPEC.md`](AI_SDK_SPEC.md) - complete token-efficient API reference (signatures + one-line descriptions for every module).
 - [`docs/MODELFORGE_WAY.md`](docs/MODELFORGE_WAY.md) - the modeling philosophy tutorial with three fully worked examples (product render, detailed character face, Roblox game with UI).
+- [`docs/MFSCRIPT.md`](docs/MFSCRIPT.md) - the MFScript language reference: one page of tokens that lets an AI describe whole scenes in `.mf` scripts.
 - [`docs/CHATBOT_INTEGRATION.md`](docs/CHATBOT_INTEGRATION.md) - how any chatbot website adds ModelForge as a plugin (system prompt, sandboxed execution, self-repair loop, export cheat sheet).
 - [`docs/GOOGLE_AI_STUDIO.md`](docs/GOOGLE_AI_STUDIO.md) - run the single-file `bundle/modelforge_bundle.py` in Google AI Studio or any notebook.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - data flow and module responsibilities.
@@ -100,12 +103,35 @@ Golden rules in one line: `import modelforge`, build with `new_scene()`, always 
 | `examples/example_2d.py` | Vector logo (SVG/PNG), noise heightmap tilemap (SVG/PNG/JSON), character sprite sheet. |
 | `examples/example_video.py` | Orbiting-cube MP4 intro + Remotion bundle. |
 | `examples/example_full_game.py` | End-to-end showcase producing every output type plus a printed manifest. |
+| `examples/castle.mf` + `examples/example_script.py` | MFScript demo: hillside castle with terrain, towers, palisade, forest scatter. |
+| `examples/vase.mf` | MFScript demo: lathe vase with swept handle, PBR materials, beads. |
 
 Run any of them from the repository root:
 
 ```bash
 python3 examples/example_face.py
 ```
+
+## MFScript in one minute
+
+The dedicated `.mf` language is the fastest path from prompt to model:
+
+```mf
+scene "Vase"
+lathe as "Body" profile=[(0,0),(0.35,0.02),(0.42,0.25),(0.3,0.6),(0.22,0.95),(0.3,1.25),(0.42,1.45)] seg=40 color="#c96f4a"
+repeat 8 as i:
+    sphere as "bead_{i}" r=0.035 at=(cos(45 * i) * 0.42, 0.62, sin(45 * i) * 0.42)
+light kind=sun from=(-4, 6, -5)
+camera at=(2.6, 1.8, 2.6) look=(0, 0.8, 0)
+render "vase.png"
+export "vase.glb"
+```
+
+```bash
+python -m modelforge.script examples/vase.mf --out out
+```
+
+Full grammar and verb table: [docs/MFSCRIPT.md](docs/MFSCRIPT.md).
 
 ## Tests
 
