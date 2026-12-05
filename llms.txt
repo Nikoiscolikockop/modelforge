@@ -28,6 +28,9 @@ ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no 
 - `modelforge.unity`: `UnityExporter` (OBJs + generated `ModelForgeSceneBuilder.cs` MenuItem + Canvas UI + README) and `UnityUI` builder.
 - `modelforge.unreal`: `UnrealExporter` (OBJs + Unreal Python import script with materials and UMG HUD) and `UMGSpec` builder.
 - `modelforge.rx3`: FIFA-style asset packages - `RX3Package` (mesh/material/texture chunks), `DDSWriter`/`DDSReader`, `make_player_kit`, `make_stadium_banner`.
+- `modelforge.script`: MFScript - the dedicated `.mf` scripting language. `run_script(source, out_dir)` / `run_file(path, out_dir)` execute a scene script and return a JSON manifest; `python -m modelforge.script file.mf --out out` runs it from the shell. Reference: `docs/MFSCRIPT.md`.
+- `modelforge.terrain`: procedural terrain - `terrain_mesh`, `build_terrain` (terrain + water plane), `height_at`, `split_by_height`.
+- `modelforge.scatter`: instancing - `scatter(builder, name, kind, positions)`, `scatter_mesh`, `on_surface`, `ring_positions`, `grid_positions`, `random_positions`, prototypes `rock tree pine bush pillar gem`.
 
 ## Golden rules for AI agents
 
@@ -35,7 +38,8 @@ ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no 
 2. Always ground spatially: check `handle.bbox()` after placing, and call `print(b.describe())` plus `problems = b.validate()` before every export. Fix every problem in the list; an empty list means the scene is sane.
 3. Export and render through the builder: `b.export('out/model.glb')` picks the format from the extension (`.obj` / `.stl` / `.glb` / `.json`), and `b.render('out/render.png')` writes a preview image the user can look at.
 4. Copy the closest script in `examples/` as a template and adapt it instead of writing from scratch - the examples show the full self-check loop.
-5. Heavy feature modules are lazy imports: plain `import modelforge` is always fast and safe; use `modelforge.detail`, `modelforge.roblox`, `modelforge.video`, `modelforge.twod`, `modelforge.unity`, `modelforge.unreal`, `modelforge.rx3` only when the task needs them.
+5. Heavy feature modules are lazy imports: plain `import modelforge` is always fast and safe; use `modelforge.detail`, `modelforge.roblox`, `modelforge.video`, `modelforge.twod`, `modelforge.unity`, `modelforge.unreal`, `modelforge.rx3`, `modelforge.script`, `modelforge.terrain`, `modelforge.scatter` only when the task needs them.
+6. For whole scenes, prefer writing an MFScript (`.mf`) program over Python: one statement per line, `as "Name"` to create, `on "Name"` to edit, `let` variables, `repeat`/`fn` blocks, `{i}` interpolation, `terrain`/`scatter` verbs; finish with `render` and `export`. See `docs/MFSCRIPT.md` - the grammar is one page and execution returns a JSON manifest.
 
 ## Key documents
 
@@ -44,4 +48,5 @@ ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no 
 - `docs/CHATBOT_INTEGRATION.md` - plug ModelForge into any chatbot website: sandbox, self-repair loop, export cheat sheet.
 - `docs/GOOGLE_AI_STUDIO.md` - run the single-file bundle (`bundle/modelforge_bundle.py`) in Google AI Studio or any notebook.
 - `docs/ARCHITECTURE.md` - data flow, module responsibilities and design principles.
-- `examples/` - nine runnable end-to-end scripts covering every output format.
+- `docs/MFSCRIPT.md` - reference for the `.mf` scripting language (`modelforge.script`).
+- `examples/` - runnable end-to-end scripts covering every output format, plus `examples/castle.mf` and `examples/vase.mf` for MFScript.
