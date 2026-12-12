@@ -24,17 +24,24 @@ stays fast and optional extras never break the core::
     modelforge.script.run_file('x.mf')  # MFScript: the .mf scripting language
     modelforge.terrain.build_terrain(b)  # procedural heightfield terrain
     modelforge.scatter.scatter(b, ...)   # instancing: forests, rocks, gems
+
+Organic shapes: the deformer vocabulary in ``modelforge.core.deform``
+(``bend``, ``twist``, ``taper``, ``stretch``, ``bulge``, ``wave``,
+``spherify``, ``shear``) is exposed as fluent ``Object`` methods and as
+MFScript verbs of the same names, so a trained AI can compose primitives
+into stretched, Tripo-style organic meshes without any new training.
 """
 
 import importlib
 
-__version__ = '0.1.0'
+__version__ = '0.2.0'
 
 from .core.mesh import Mesh, merge_meshes
 from .core.scene import Scene, Object, Camera, Light
 from .core.material import Material
 from .core.armature import Armature, Bone
-from .core import (primitives, modifiers, noise, curves, matrix, transforms)
+from .core import (primitives, modifiers, noise, curves, matrix, transforms,
+                   deform)
 from .render.renderer import render, render_to_rgb_array, HAS_PIL
 from .export import export_obj, export_stl, export_glb, export_json
 from .sdk import new_scene, SceneBuilder
@@ -42,7 +49,7 @@ from .sdk import new_scene, SceneBuilder
 __all__ = [
     '__version__', 'Mesh', 'merge_meshes', 'Scene', 'Object', 'Camera',
     'Light', 'Material', 'Armature', 'Bone', 'primitives', 'modifiers',
-    'noise', 'curves', 'matrix', 'transforms', 'render',
+    'noise', 'curves', 'matrix', 'transforms', 'deform', 'render',
     'render_to_rgb_array', 'export_obj', 'export_stl', 'export_glb',
     'export_json', 'new_scene', 'SceneBuilder',
     # lazy feature modules (see __getattr__)

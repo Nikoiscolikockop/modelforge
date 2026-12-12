@@ -146,6 +146,71 @@ class Object(object):
         return self._edit_mesh(
             lambda mesh: Displace(None, strength, scale).apply(mesh))
 
+    # -- deformers (organic shapes, see core/deform.py) ----------------------
+    def bend(self, axis='y', angle=90.0, toward='x', origin=None,
+             length=None):
+        """Arc-bend the mesh around a curvature circle."""
+        from .deform import bend as _bend
+        return self._edit_mesh(
+            lambda mesh: _bend(mesh, axis=axis, angle=angle, toward=toward,
+                               origin=origin, length=length))
+
+    def twist(self, axis='y', angle=180.0, origin=None, length=None):
+        """Progressively twist cross-sections along the axis."""
+        from .deform import twist as _twist
+        return self._edit_mesh(
+            lambda mesh: _twist(mesh, axis=axis, angle=angle, origin=origin,
+                                length=length))
+
+    def taper(self, axis='y', start=1.0, end=0.0, power=1.0, origin=None,
+              length=None):
+        """Scale cross-sections from ``start`` to ``end`` along the axis."""
+        from .deform import taper as _taper
+        return self._edit_mesh(
+            lambda mesh: _taper(mesh, axis=axis, start=start, end=end,
+                                power=power, origin=origin, length=length))
+
+    def stretch(self, axis='y', factor=2.0, keep_volume=True):
+        """Squash-and-stretch along the axis (volume-compensated)."""
+        from .deform import stretch as _stretch
+        return self._edit_mesh(
+            lambda mesh: _stretch(mesh, axis=axis, factor=factor,
+                                  keep_volume=keep_volume))
+
+    def bulge(self, axis='y', factor=1.4, at=0.5, radius=0.35, origin=None,
+              length=None):
+        """Gaussian bulge along the axis (muscles, bellies)."""
+        from .deform import bulge as _bulge
+        return self._edit_mesh(
+            lambda mesh: _bulge(mesh, axis=axis, factor=factor, at=at,
+                                radius=radius, origin=origin, length=length))
+
+    def wave(self, axis='y', amp=0.15, freq=3.0, phase=0.0, toward='x',
+             origin=None, length=None):
+        """Sine ripple perpendicular to the axis."""
+        from .deform import wave as _wave
+        return self._edit_mesh(
+            lambda mesh: _wave(mesh, axis=axis, amp=amp, freq=freq,
+                               phase=phase, toward=toward, origin=origin,
+                               length=length))
+
+    def spherify(self, factor=0.6):
+        """Blend vertices toward the enclosing sphere (soft blobs)."""
+        from .deform import spherify as _spherify
+        return self._edit_mesh(
+            lambda mesh: _spherify(mesh, factor=factor))
+
+    def shear(self, axis='y', factor=0.5):
+        """Skew in-plane coordinates along the axis (cartoon lean)."""
+        from .deform import shear as _shear
+        return self._edit_mesh(
+            lambda mesh: _shear(mesh, axis=axis, factor=factor))
+
+    def deform(self, kind, **params):
+        """Apply any deformer by name: ``obj.deform('bend', angle=120)``."""
+        from .deform import deform as _deform
+        return self._edit_mesh(lambda mesh: _deform(mesh, kind, **params))
+
     @property
     def bbox(self):
         """World-space bounding box of the evaluated mesh."""
