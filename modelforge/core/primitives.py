@@ -201,71 +201,91 @@ def icosphere(r=None, subdiv=None, radius=None, segments=None,
 
 
 def cylinder(r=None, h=None, seg=None, radius=None, height=None,
-             segments=None, center=(0.0, 0.0, 0.0), capped=True):
-    """Cylinder along the Y axis with (optionally) capped ends."""
+             segments=None, rings=1, center=(0.0, 0.0, 0.0), capped=True):
+    """Cylinder along the Y axis with (optionally) capped ends.
+
+    ``rings`` adds intermediate axial rows (the default ``rings=1`` is
+    the classic two-ring cylinder).  Raise ``rings`` before bending,
+    twisting or tapering so the deformer has geometry to work with.
+    """
     radius = _pick(r, radius, 1.0)
     height = _pick(h, height, 2.0)
     segments = max(3, int(_pick(seg, segments, 12)))
+    rings = max(1, int(rings))
     cx, cy, cz = center
     hy = height * 0.5
     vertices = [(cx, cy + hy, cz), (cx, cy - hy, cz)]
-    for y in (hy, -hy):
+    for row in range(rings + 1):
+        y = cy + hy - height * row / float(rings)
         for s in range(segments):
             theta = 2.0 * math.pi * s / float(segments)
             vertices.append((
                 cx + radius * math.cos(theta),
-                cy + y,
+                y,
                 cz + radius * math.sin(theta),
             ))
-    top_start = 2
-    bottom_start = 2 + segments
+
+    def ring(row, s):
+        return 2 + row * segments + (s % segments)
+
     faces = []
-
-    def top(s):
-        return top_start + (s % segments)
-
-    def bottom(s):
-        return bottom_start + (s % segments)
-
-    for s in range(segments):  # side quads
-        a, b = top(s), top(s + 1)
-        c, d = bottom(s + 1), bottom(s)
-        faces.append((a, b, c))
-        faces.append((a, c, d))
+    for row in range(rings):  # side quads between consecutive rows
+        for s in range(segments):
+            a, b = ring(row, s), ring(row, s + 1)
+            c, d = ring(row + 1, s + 1), ring(row + 1, s)
+            faces.append((a, b, c))
+            faces.append((a, c, d))
     if capped:
         for s in range(segments):  # caps
-            faces.append((0, top(s + 1), top(s)))
-            faces.append((1, bottom(s), bottom(s + 1)))
+            faces.append((0, ring(0, s + 1), ring(0, s)))
+            faces.append((1, ring(rings, s), ring(rings, s + 1)))
     return Mesh(vertices, faces, name='cylinder')
 
 
 def cone(r=None, h=None, seg=None, radius=None, height=None, segments=None,
-         center=(0.0, 0.0, 0.0), capped=True):
-    """Cone along the Y axis: apex at ``+h/2``, base ring at ``-h/2``."""
+         rings=1, center=(0.0, 0.0, 0.0), capped=True):
+    """Cone along the Y axis: apex at ``+h/2``, base ring at ``-h/2``.
+
+    ``rings`` inserts intermediate rows between apex and base (the
+    default ``rings=1`` is the classic single-slope cone) for smooth
+    bending and tapering.
+    """
     radius = _pick(r, radius, 0.5)
     height = _pick(h, height, 1.0)
     segments = max(3, int(_pick(seg, segments, 24)))
+    rings = max(1, int(rings))
     cx, cy, cz = center
     hy = height * 0.5
     vertices = [(cx, cy + hy, cz)]  # apex
     vertices.append((cx, cy - hy, cz))  # base centre
-    for s in range(segments):
-        theta = 2.0 * math.pi * s / float(segments)
-        vertices.append((
-            cx + radius * math.cos(theta),
-            cy - hy,
-            cz + radius * math.sin(theta),
-        ))
 
-    def base(s):
-        return 2 + (s % segments)
+    def ring(row, s):
+        return 2 + (row - 1) * segments + (s % segments)
+
+    for row in range(1, rings + 1):  # rows below the apex
+        t = row / float(rings)
+        y = cy + hy - height * t
+        row_radius = radius * (1.0 - t)
+        for s in range(segments):
+            theta = 2.0 * math.pi * s / float(segments)
+            vertices.append((
+                cx + row_radius * math.cos(theta),
+                y,
+                cz + row_radius * math.sin(theta),
+            ))
 
     faces = []
     for s in range(segments):  # side (CCW seen from outside)
-        faces.append((0, base(s + 1), base(s)))
+        faces.append((0, ring(1, s + 1), ring(1, s)))
+    for row in range(1, rings):  # side quads between rows
+        for s in range(segments):
+            a, b = ring(row, s), ring(row, s + 1)
+            c, d = ring(row + 1, s + 1), ring(row + 1, s)
+            faces.append((a, b, c))
+            faces.append((a, c, d))
     if capped:
         for s in range(segments):  # base cap faces -Y
-            faces.append((1, base(s), base(s + 1)))
+            faces.append((1, ring(rings, s), ring(rings, s + 1)))
     return Mesh(vertices, faces, name='cone')
 
 

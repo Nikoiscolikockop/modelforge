@@ -169,8 +169,10 @@ class SceneBuilder(object):
     def add_cylinder(self, name='Cylinder', radius=1.0, height=2.0,
                      location=(0, 0, 0), rotation_deg=(0, 0, 0),
                      scale=(1, 1, 1), color='#a3a3a3', segments=12,
-                     visible=True, material=None, r=None, h=None, seg=None):
-        """Add a Y-axis cylinder (``r``/``h``/``seg`` alias the long names)."""
+                     rings=1, visible=True, material=None, r=None, h=None,
+                     seg=None):
+        """Add a Y-axis cylinder (``r``/``h``/``seg`` alias the long names;
+        ``rings`` adds axial rows for bending/twisting)."""
         if r is not None:
             radius = r
         if h is not None:
@@ -178,16 +180,19 @@ class SceneBuilder(object):
         if seg is not None:
             segments = seg
         return self._add_primitive(
-            cylinder(radius=radius, height=height, segments=segments),
+            cylinder(radius=radius, height=height, segments=segments,
+                     rings=rings),
             name, location, rotation_deg, scale, color, visible, material)
 
     def add_cone(self, name='Cone', radius=0.5, height=1.0, segments=24,
-                 location=(0, 0, 0), rotation_deg=(0, 0, 0),
+                 rings=1, location=(0, 0, 0), rotation_deg=(0, 0, 0),
                  scale=(1, 1, 1), color='#a3a3a3', visible=True,
                  material=None):
-        """Add a Y-axis cone (apex up) and return the handle."""
+        """Add a Y-axis cone (apex up; ``rings`` adds axial rows) and
+        return the handle."""
         return self._add_primitive(
-            cone(radius=radius, height=height, segments=segments), name,
+            cone(radius=radius, height=height, segments=segments,
+                 rings=rings), name,
             location, rotation_deg, scale, color, visible, material)
 
     def add_torus(self, name='Torus', R=1.0, r=0.3, seg1=32, seg2=16,
