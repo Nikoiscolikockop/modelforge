@@ -570,6 +570,43 @@ class Interpreter(object):
         mesh = sweep(profile2d, path3d, seg=int(value('seg', 24)))
         self._add(mesh, as_name, params, value, value('color'), line)
 
+    def _verb_tube(self, as_name, on_name, pos, params, value, require,
+                   env, line):
+        """Tapered circular tube along a 3D path: tentacles, tails,
+        branches, limbs, necks and horns from a path plus two radii."""
+        from ..core.curves import tube
+        path = require('path')
+        if not isinstance(path, (list, tuple)) or len(path) < 2:
+            raise MFScriptRuntimeError(
+                'tube needs a path=[(x, y, z), ...] with >= 2 points', line)
+        path3d = [_as_vec3(point, 'path point') for point in path]
+        r_end = value('r_end')
+        mesh = tube(path3d,
+                    r=float(value('r', 0.2)),
+                    r_end=float(r_end) if r_end is not None else None,
+                    seg=int(value('seg', 24)),
+                    sides=int(value('sides', 12)),
+                    caps=bool(value('caps', True)))
+        self._add(mesh, as_name, params, value, value('color'), line)
+
+    def _verb_loft(self, as_name, on_name, pos, params, value, require,
+                   env, line):
+        """Loft a surface through 3D profile rings (equal point counts)."""
+        from ..core.curves import loft
+        profiles = require('profiles')
+        if not isinstance(profiles, (list, tuple)) or len(profiles) < 2:
+            raise MFScriptRuntimeError(
+                'loft needs profiles=[[(x, y, z), ...], ...] with >= 2 '
+                'rings', line)
+        rings = []
+        for ring in profiles:
+            if not isinstance(ring, (list, tuple)) or len(ring) < 2:
+                raise MFScriptRuntimeError(
+                    'each loft profile needs >= 2 points', line)
+            rings.append([_as_vec3(pt, 'loft point') for pt in ring])
+        mesh = loft(rings, close=bool(value('close', False)))
+        self._add(mesh, as_name, params, value, value('color'), line)
+
     # -- merge -------------------------------------------------------------
     def _verb_merge(self, as_name, on_name, pos, params, value, require,
                     env, line):
