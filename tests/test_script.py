@@ -332,5 +332,76 @@ class RunFileTests(unittest.TestCase):
                 os.path.join(tmp, 'out', 'mini.png')))
 
 
+class DeformerVerbTests(unittest.TestCase):
+    """The organic-shape verbs: bend, twist, taper, stretch, bulge, wave,
+    spherify, shear (see modelforge/core/deform.py)."""
+
+    def _bounds(self, mesh):
+        lo = [min(v[i] for v in mesh.verts) for i in range(3)]
+        hi = [max(v[i] for v in mesh.verts) for i in range(3)]
+        return lo, hi
+
+    def test_every_deformer_verb_runs(self):
+        for verb in ('bend', 'twist', 'taper', 'stretch', 'bulge', 'wave',
+                     'spherify', 'shear'):
+            manifest = run_script(
+                'scene "D"\n'
+                'cylinder as "C" r=0.4 h=2.0 seg=12 rings=6\n'
+                '%s on "C"\n' % verb)
+            self.assertEqual(manifest['object_count'], 1, verb)
+            self.assertGreater(manifest['verts'], 80, verb)
+
+    def test_topology_preserved(self):
+        before = run_script('cylinder as "C" r=0.4 h=2 seg=12 rings=6\n')
+        after = run_script('cylinder as "C" r=0.4 h=2 seg=12 rings=6\n'
+                           'bend on "C" angle=120\n'
+                           'twist on "C" angle=90\n'
+                           'taper on "C" end=0.4\n'
+                           'spherify on "C" factor=0.3\n')
+        self.assertEqual(before['verts'], after['verts'])
+        self.assertEqual(before['faces'], after['faces'])
+
+    def test_bend_full_turn_makes_ring(self):
+        from modelforge.core.primitives import cylinder
+        from modelforge.core.deform import bend
+        mesh = bend(cylinder(r=0.5, h=6.283185, seg=48, rings=12),
+                    axis='y', angle=360.0)
+        lo, hi = self._bounds(mesh)
+        # closed torus: ring spans R - tube .. R + tube in two axes
+        self.assertAlmostEqual(hi[0] - lo[0], 3.0, places=1)
+        self.assertAlmostEqual(hi[2] - lo[2], 1.0, places=1)
+
+    def test_stretch_volume_preserved(self):
+        from modelforge.core.primitives import cube
+        from modelforge.core.deform import stretch
+        mesh = stretch(cube(size=2.0), axis='y', factor=2.0)
+        lo, hi = self._bounds(mesh)
+        self.assertAlmostEqual(hi[1] - lo[1], 4.0, places=5)
+        self.assertAlmostEqual(hi[0] - lo[0], 2.0 / (2 ** 0.5), places=3)
+
+    def test_spherify_cube_becomes_ball(self):
+        from modelforge.core.primitives import cube
+        from modelforge.core.deform import spherify
+        mesh = spherify(cube(size=2.0), factor=1.0)
+        dists = [(v[0] ** 2 + v[1] ** 2 + v[2] ** 2) ** 0.5
+                 for v in mesh.verts]
+        self.assertAlmostEqual(max(dists) - min(dists), 0.0, places=4)
+
+    def test_rings_parameter_adds_resolution(self):
+        thin = run_script('cylinder as "C" r=0.5 h=2 seg=12\n')
+        dense = run_script('cylinder as "C" r=0.5 h=2 seg=12 rings=8\n')
+        self.assertGreater(dense['verts'], thin['verts'] * 3)
+
+    def test_deform_chain_example_runs(self):
+        import tempfile
+        example = os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), 'examples', 'creature.mf')
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = run_file(example, out_dir=tmp)
+            self.assertEqual(manifest['object_count'], 14)
+            self.assertTrue(os.path.exists(
+                os.path.join(tmp, 'creature.obj')))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,65 @@
+# MFScript demo — a stylized creature built with the deformer verbs:
+# bend, twist, taper, stretch, bulge, wave, spherify and shear turn
+# plain primitives into organic, AI-image-to-3D style meshes.
+# Run with:  python -m modelforge.script examples/creature.mf --out out
+
+scene "Creature Studio"
+
+# soft body: stretched icosphere with a belly bulge
+icosphere as "Body" r=1.0 subdiv=2
+stretch on "Body" axis="y" factor=1.3
+bulge on "Body" axis="y" factor=1.2 at=0.4 radius=0.35
+paint on "Body" color="#86d65a" roughness=0.6
+
+# head: gently spherified for the soft stylized look
+icosphere as "Head" r=0.62 subdiv=2 at=(0, 2.05, 0.15)
+spherify on "Head" factor=0.35
+paint on "Head" color="#97e568"
+
+# curled tail: a multi-ring cylinder bent into a hook and tapered
+cylinder as "Tail" r=0.16 h=2.4 seg=16 rings=14 at=(0, 0.55, -0.6) rot=(-70, 0, 0)
+bend on "Tail" axis="y" angle=210 toward="z"
+taper on "Tail" start=1.0 end=0.2
+paint on "Tail" color="#5aa33c"
+
+# twisted spiral horns
+repeat 2 as i:
+    cone as "Horn_{i}" r=0.13 h=0.75 seg=14 rings=9 at=(-0.32 + i * 0.64, 2.55, 0.1) rot=(14 - i * 28, 0, 0)
+    twist on "Horn_{i}" axis="y" angle=160
+    taper on "Horn_{i}" start=1.0 end=0.08
+    paint on "Horn_{i}" color="#e8d9b5"
+
+# wavy leaf-ears: subdivide a thin box, then ripple it
+repeat 2 as i:
+    box as "Ear_{i}" size=(0.42, 0.8, 0.08) at=(-0.85 + i * 1.7, 2.35, -0.05) rot=(0, 0, -20 + i * 40)
+    subdiv on "Ear_{i}" level=2
+    wave on "Ear_{i}" axis="y" amp=0.12 freq=2 toward="x"
+    paint on "Ear_{i}" color="#68b544"
+
+# arms: bent and muscled tubes
+repeat 2 as i:
+    cylinder as "Arm_{i}" r=0.13 h=1.3 seg=12 rings=10 at=(-1.35 + i * 2.7, 1.05, 0) rot=(0, 0, 58 - i * 116)
+    bend on "Arm_{i}" axis="y" angle=45 toward="z"
+    bulge on "Arm_{i}" axis="y" factor=1.3 at=0.45 radius=0.4
+    taper on "Arm_{i}" start=1.0 end=0.55
+    paint on "Arm_{i}" color="#5aa33c"
+
+# legs with a slight cartoon lean (shear)
+repeat 2 as i:
+    cylinder as "Leg_{i}" r=0.22 h=1.0 seg=14 rings=8 at=(-0.5 + i, 0.35, 0)
+    taper on "Leg_{i}" start=1.0 end=0.55
+    shear on "Leg_{i}" axis="y" factor=-0.12
+    paint on "Leg_{i}" color="#4f8f36"
+
+# eyes
+repeat 2 as i:
+    sphere as "Eye_{i}" r=0.09 at=(-0.22 + i * 0.44, 2.22, 0.72) color="#ffffff" roughness=0.2
+sphere as "Pupil" r=0.045 at=(0, 2.22, 0.79) color="#222222"
+
+light kind=sun from=(5, 8, -3) color="#fff2dd" intensity=1.25
+light kind=point at=(-2, 3, 3) color="#cfe8ff" intensity=0.6
+camera at=(5.6, 2.8, 3.4) look=(0, 1.3, 0) fov=44
+
+render "creature.png" width=1280 height=800
+export "creature.glb"
+export "creature.obj"
