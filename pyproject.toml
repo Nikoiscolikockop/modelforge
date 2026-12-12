@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "modelforge"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI-native 3D/2D modeling engine - the AI writes Python, ModelForge is the Blender"
 readme = "README.md"
 requires-python = ">=3.8"

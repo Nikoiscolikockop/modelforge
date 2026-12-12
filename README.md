@@ -16,6 +16,7 @@ ModelForge is an AI-native 3D/2D modeling engine as a pure-Python package. Chatb
 8. **2D graphics** - `modelforge.twod`: `VectorDrawing` (SVG + PNG), pixel `Sprite`s, `make_character_sprite` with front/side/top styles, `sprite_sheet`, and `Tilemap` with heightmap generation and SVG/PNG/JSON output.
 9. **MFScript - the dedicated .mf scripting language** - `modelforge.script`: a compact, line-based, deterministic language built for AI-assisted creation. One statement per line, keyword args, `as "Name"` to create, `on "Name"` to edit, `let` variables, `repeat`/`for`/`if`/`fn` blocks, `{i}` string interpolation, plus `terrain` and `scatter` verbs. Same scenes cost 3-6x fewer tokens than Python and typos fail fast with line numbers.
 10. **Procedural terrain & instancing** - `modelforge.terrain` (seeded heightfields, water planes, height bands) and `modelforge.scatter` (deterministic scatter on surfaces/rings/grids with rock/tree/pine/bush/pillar/gem prototypes, merged or per-instance).
+11. **Organic mesh deformers (Tripo-style stretched meshes)** - `modelforge.core.deform` plus 8 MFScript verbs: `bend` (true arc bending - a cylinder bent 360 degrees closes into a ring), `twist`, `taper`, `stretch` (volume-compensating squash-and-stretch), `bulge`, `wave`, `spherify` and `shear`. They are pure, deterministic, topology-preserving and stack freely, so a trained AI can compose primitives + deformers into organic creatures, tentacles, hooks, muscles and stylized characters instead of rigid shapes - no new training required, the knowledge is in the vocabulary. Give primitives axial resolution first (`cylinder rings=10`, `cone rings=8`, or `subdiv`).
 
 Everything renders and exports headlessly: run the code, get files in `out/`.
 
@@ -105,6 +106,7 @@ Golden rules in one line: `import modelforge`, build with `new_scene()`, always 
 | `examples/example_full_game.py` | End-to-end showcase producing every output type plus a printed manifest. |
 | `examples/castle.mf` + `examples/example_script.py` | MFScript demo: hillside castle with terrain, towers, palisade, forest scatter. |
 | `examples/vase.mf` | MFScript demo: lathe vase with swept handle, PBR materials, beads. |
+| `examples/creature.mf` | MFScript demo: stylized creature built entirely with the deformer verbs (bend/twist/taper/stretch/bulge/wave/spherify/shear). |
 
 Run any of them from the repository root:
 
@@ -129,6 +131,15 @@ export "vase.glb"
 
 ```bash
 python -m modelforge.script examples/vase.mf --out out
+```
+
+Organic shapes come from the deformer verbs - resolution first, then
+stack deformers:
+
+```mf
+cylinder as "Tail" r=0.16 h=2.4 seg=16 rings=14
+bend on "Tail" axis="y" angle=210 toward="z"
+taper on "Tail" start=1.0 end=0.2
 ```
 
 Full grammar and verb table: [docs/MFSCRIPT.md](docs/MFSCRIPT.md).

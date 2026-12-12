@@ -13,9 +13,10 @@ ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no 
 - `modelforge.core.matrix`: 4x4 matrix math - identity, translate, scale, rotate XYZ, multiply, apply to point, look_at, perspective.
 - `modelforge.core.noise`: seeded simplex noise - `simplex2`, `simplex3`, `fbm2` (fractal Brownian motion).
 - `modelforge.core.mesh`: the BMesh-style kernel `Mesh(verts, faces)` - copy/transform/translate/scale/rotate, concat, triangulate, normals, merge_vertices, flip/recalc normals, extrude_region, inset_faces, bevel_faces, bridge, solidify, Catmull-Clark subdivide, smooth, manifold checks, edges, merge_meshes.
-- `modelforge.core.primitives`: ready-made meshes - cube, plane, grid, circle, sphere, icosphere, cylinder, cone, torus.
+- `modelforge.core.primitives`: ready-made meshes - cube, plane, grid, circle, sphere, icosphere, cylinder (with `rings=` axial rows for deformers), cone (with `rings=`), torus.
 - `modelforge.core.curves`: `BezierCurve`, `NURBSCurve`, plus `loft`, `lathe`, `sweep` surface builders returning `Mesh`.
 - `modelforge.core.modifiers`: non-destructive stack - Subdivide, Smooth, Mirror, Array, Solidify, Displace; each `.apply(mesh)` returns a new `Mesh`.
+- `modelforge.core.deform`: the organic-shape vocabulary - pure mesh deformers `bend`, `twist`, `taper`, `stretch`, `bulge`, `wave`, `spherify`, `shear` (+ `deform(mesh, kind, **params)` dispatch). Topology-preserving, deterministic, stackable; also exposed as fluent `Object` methods (`handle.bend(...)`, `handle.twist(...)`, ...) and as MFScript verbs of the same names. This is what turns primitives into the stretched, organic, image-to-3D style meshes (creatures, tentacles, hooks, muscles, blobs).
 - `modelforge.core.material`: `Material(name, base_color, metalness, roughness, emission)`.
 - `modelforge.core.scene`: the document model - `Object`, `Camera`, `Light`, `Scene` with `describe()`, `validate()`, `to_dict()` / `from_dict()`.
 - `modelforge.core.armature`: `Bone`, `Armature` with `add_bone`, `pose`, and linear-blend-skinning `apply(mesh, weights)`.
@@ -39,7 +40,7 @@ ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no 
 3. Export and render through the builder: `b.export('out/model.glb')` picks the format from the extension (`.obj` / `.stl` / `.glb` / `.json`), and `b.render('out/render.png')` writes a preview image the user can look at.
 4. Copy the closest script in `examples/` as a template and adapt it instead of writing from scratch - the examples show the full self-check loop.
 5. Heavy feature modules are lazy imports: plain `import modelforge` is always fast and safe; use `modelforge.detail`, `modelforge.roblox`, `modelforge.video`, `modelforge.twod`, `modelforge.unity`, `modelforge.unreal`, `modelforge.rx3`, `modelforge.script`, `modelforge.terrain`, `modelforge.scatter` only when the task needs them.
-6. For whole scenes, prefer writing an MFScript (`.mf`) program over Python: one statement per line, `as "Name"` to create, `on "Name"` to edit, `let` variables, `repeat`/`fn` blocks, `{i}` interpolation, `terrain`/`scatter` verbs; finish with `render` and `export`. See `docs/MFSCRIPT.md` - the grammar is one page and execution returns a JSON manifest.
+6. For whole scenes, prefer writing an MFScript (`.mf`) program over Python: one statement per line, `as "Name"` to create, `on "Name"` to edit, `let` variables, `repeat`/`fn` blocks, `{i}` interpolation, `terrain`/`scatter` verbs, and the deformer verbs (`bend` `twist` `taper` `stretch` `bulge` `wave` `spherify` `shear`) for organic shapes - give primitives resolution first (`cylinder rings=10` or `subdiv`) then stack deformers; finish with `render` and `export`. See `docs/MFSCRIPT.md` - the grammar is one page and execution returns a JSON manifest.
 
 ## Key documents
 
@@ -49,4 +50,4 @@ ModelForge is an AI-native 3D/2D modeling engine written in pure Python with no 
 - `docs/GOOGLE_AI_STUDIO.md` - run the single-file bundle (`bundle/modelforge_bundle.py`) in Google AI Studio or any notebook.
 - `docs/ARCHITECTURE.md` - data flow, module responsibilities and design principles.
 - `docs/MFSCRIPT.md` - reference for the `.mf` scripting language (`modelforge.script`).
-- `examples/` - runnable end-to-end scripts covering every output format, plus `examples/castle.mf` and `examples/vase.mf` for MFScript.
+- `examples/` - runnable end-to-end scripts covering every output format, plus MFScript demos: `examples/castle.mf` (terrain + scatter), `examples/vase.mf` (lathe/sweep) and `examples/creature.mf` (deformer-built stylized creature).
