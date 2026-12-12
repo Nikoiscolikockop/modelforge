@@ -1,6 +1,6 @@
 # ModelForge AI SDK Specification
 
-Version 0.1.0. This is the complete, token-efficient API reference for AI agents. Every entry matches the engine contract exactly. Start with section 1 (fluent SDK); drop to the `core` modules only when you need matrix math, raw mesh surgery or custom primitives.
+Version 0.2.0. This is the complete, token-efficient API reference for AI agents. Every entry matches the engine contract exactly. Start with section 1 (fluent SDK); drop to the `core` modules only when you need matrix math, raw mesh surgery or custom primitives.
 
 Conventions used throughout:
 
@@ -63,6 +63,7 @@ The trailing keyword arguments `location`, `rotation_deg`, `scale`, `color` and 
 | `h.subdivide(levels=1)` | Catmull-Clark subdivide the mesh. |
 | `h.solidify(t=0.1)` | Give flat mesh thickness. |
 | `h.displace(strength, scale)` | Noise-displace the surface. |
+| `h.bend(...)` / `h.twist(...)` / `h.taper(...)` / `h.stretch(...)` / `h.bulge(...)` / `h.wave(...)` / `h.spherify(...)` / `h.shear(...)` / `h.deform(kind, **params)` | Organic deformers - signatures in section 7. |
 | `h.obj` | The underlying core `Object`. |
 | `h.bbox` | World-space bounding box of this object. |
 
@@ -148,8 +149,8 @@ print(m.vertex_count(), m.is_manifold())
 | `circle(r=1.0, seg=24)` | Flat ngon circle (fill or boundary per implementation). |
 | `sphere(r=1.0, seg=32, rings=16)` | UV sphere. |
 | `icosphere(r=1.0, subdiv=1)` | Icosahedron subdivided. |
-| `cylinder(r=0.5, h=1.0, seg=24, capped=True)` | Cylinder along Z. |
-| `cone(r=0.5, h=1.0, seg=24)` | Cone along Z. |
+| `cylinder(r=0.5, h=1.0, seg=24, rings=1, capped=True)` | Cylinder along Y; `rings` adds axial rows for deformers. |
+| `cone(r=0.5, h=1.0, seg=24, rings=1)` | Cone along Y; `rings` adds axial rows for deformers. |
 | `torus(R=1.0, r=0.3, seg1=32, seg2=16)` | Torus around Z. |
 
 ## 6. modelforge.core.curves
@@ -186,6 +187,39 @@ Each modifier is an object with `.apply(mesh)` returning a **new** `Mesh` (the i
 from modelforge.core import modifiers
 from modelforge.core.primitives import plane
 mesh = modifiers.Array(count=6, offset=(1.5, 0, 0)).apply(plane(1.0, subdiv=4))
+```
+
+### modelforge.core.deform - the organic-shape vocabulary
+
+Pure `mesh -> new Mesh` deformers that turn primitives into stretched,
+organic, image-to-3D style meshes (creatures, tentacles, hooks,
+muscles, blobs).  Topology is preserved, so they stack in any order;
+all are deterministic; `axis=` is the travel direction (default `y`).
+
+| Call | Description |
+|---|---|
+| `bend(mesh, axis='y', angle=90, toward='x', origin=None, length=None)` | True arc bend; `angle=360` closes a cylinder into a ring. |
+| `twist(mesh, axis='y', angle=180, origin=None, length=None)` | Progressive twist of cross-sections. |
+| `taper(mesh, axis='y', start=1.0, end=0.0, power=1.0, ...)` | Scale cross-sections start to end. |
+| `stretch(mesh, axis='y', factor=2.0, keep_volume=True)` | Squash-and-stretch; thickness auto-compensates. |
+| `bulge(mesh, axis='y', factor=1.4, at=0.5, radius=0.35, ...)` | Gaussian bulge - muscles, bellies. |
+| `wave(mesh, axis='y', amp=0.15, freq=3.0, phase=0.0, toward='x', ...)` | Sine ripple perpendicular to axis. |
+| `spherify(mesh, factor=0.6)` | Blend toward enclosing sphere (soft blobs). |
+| `shear(mesh, axis='y', factor=0.5)` | Skew - cartoon lean. |
+| `deform(mesh, 'bend', **params)` | Dispatch by name; `DEFORMERS` maps all kinds. |
+
+The same ops exist as fluent `Object` methods: `handle.bend(...)`,
+`handle.twist(...)`, `handle.taper(...)`, `handle.stretch(...)`,
+`handle.bulge(...)`, `handle.wave(...)`, `handle.spherify(...)`,
+`handle.shear(...)`, `handle.deform('twist', angle=90)`.
+Give primitives axial resolution first (`cylinder rings=10` or
+`handle.subdivide(1)`) so deformers have geometry to move.
+
+```python
+from modelforge.core.primitives import cylinder
+from modelforge.core.deform import bend, taper
+mesh = taper(bend(cylinder(r=0.3, h=2.4, seg=16, rings=14),
+                  axis='y', angle=210.0, toward='z'), end=0.2)
 ```
 
 ## 8. modelforge.core.material
@@ -443,13 +477,19 @@ manifest).  Full reference: `docs/MFSCRIPT.md`.  Language summary:
   `repeat N as i:` / `for i in range(a, b, s):` / `if c:` / `else:`
   blocks, `fn name(p):` + `call name(args)`, `return`, `# comments`.
 - Create verbs: `box sphere icosphere cylinder cone torus plane grid
-  circle lathe sweep terrain scatter merge`.
+  circle lathe sweep terrain scatter merge` (cylinder/cone take
+  `rings=` for axial resolution).
 - Edit verbs (target via `on "Name"` or last created):
   `move rotate resize paint material subdiv smooth solidify mirror
   array displace extrude inset bevel`.
+- Deformer verbs (organic shapes; stack freely, preserve topology):
+  `bend twist taper stretch bulge wave spherify shear` - e.g.
+  `cylinder as "Tail" rings=14` then `bend on "Tail" angle=210` then
+  `taper on "Tail" end=0.2`.  See `docs/MFSCRIPT.md` for recipes.
 - Scene/output verbs: `light camera render export`.
-- Common kwargs: `at= rot= scale= color= r= R= h= seg= size= subdiv=
-  strength= level= thickness= faces= kind= count= seed= layout=`.
+- Common kwargs: `at= rot= scale= color= r= R= h= seg= rings= size=
+  subdiv= strength= level= thickness= faces= kind= count= seed=
+  layout= axis= angle= toward= factor= amp= freq= radius=`.
 - String interpolation `"post_{i}"`; expressions `+ - * / ( ) [ ]`,
   math builtins `abs min max floor ceil round sqrt sin cos tan atan
   pow int float`, scene queries `count() verts("N") faces("N")

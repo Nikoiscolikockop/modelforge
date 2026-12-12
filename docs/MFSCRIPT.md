@@ -101,8 +101,8 @@ export "castle.glb"
 | `box` | `size=` scalar or `(sx, sy, sz)` |
 | `sphere` | `r=`, `seg=`, `rings=` |
 | `icosphere` | `r=`, `subdiv=` |
-| `cylinder` | `r=`, `h=`, `seg=` |
-| `cone` | `r=`, `h=`, `seg=` |
+| `cylinder` | `r=`, `h=`, `seg=`, `rings=` (axial rows for deformers) |
+| `cone` | `r=`, `h=`, `seg=`, `rings=` (axial rows for deformers) |
 | `torus` | `R=`, `r=`, `seg1=`, `seg2=` |
 | `plane` | `size=` |
 | `grid` | `size=`, `subdiv=` |
@@ -136,6 +136,52 @@ upward-facing surface; without it they land on the ground plane inside
 | `extrude` | `faces=[i, ...]`, `offset=` |
 | `inset` | `faces=[i, ...]`, `thickness=` |
 | `bevel` | `faces=[i, ...]`, `width=`, `depth=` |
+
+### Deform objects — the organic-shape vocabulary
+
+These verbs bend, twist and inflate meshes so plain primitives become
+the stretched, organic shapes of stylized image-to-3D output (creatures,
+tentacles, hooks, muscles, blobs).  They never change vertex or face
+count, so they stack in any order.  `axis=` picks the direction the
+deformation travels along (default `y`); low-poly primitives need
+`subdiv` or `rings=` first so the deformer has geometry to move.
+
+| Verb | Key parameters |
+|---|---|
+| `bend` | `angle=` (degrees over the region; 360 closes a cylinder into a ring), `toward=` (x/y/z, perpendicular to `axis`), `origin=`, `length=` |
+| `twist` | `angle=` (total degrees along the region), `origin=`, `length=` |
+| `taper` | `start=`, `end=` (cross-section multipliers), `power=` (falloff shape), `origin=`, `length=` |
+| `stretch` | `factor=` (elongation; thickness compensates automatically so limbs stay rubbery), `keep_volume=` (default `True`) |
+| `bulge` | `factor=`, `at=` (0..1 along the region), `radius=` (half-width) — muscles, bellies, cheeks |
+| `wave` | `amp=`, `freq=`, `phase=` (radians), `toward=` — flags, hair, tentacle ripple |
+| `spherify` | `factor=` (0..1; 1 turns a cube into a ball, ~0.5 gives the soft inflated look) |
+| `shear` | `factor=` (lean per unit length along `axis=`) — cartoon poses, wind-blown trunks |
+
+Deformer recipes:
+
+```
+# curled tail: resolution first, then bend + taper
+cylinder as "Tail" r=0.16 h=2.4 seg=16 rings=14
+bend on "Tail" axis="y" angle=210 toward="z"
+taper on "Tail" start=1.0 end=0.2
+
+# cute character body: soft blob from an icosphere
+icosphere as "Body" r=1.0 subdiv=2
+stretch on "Body" axis="y" factor=1.3
+bulge on "Body" axis="y" factor=1.2 at=0.4 radius=0.35
+spherify on "Body" factor=0.3
+
+# wavy flag/leaf from a thin box
+box as "Flag" size=(0.05, 1.6, 0.9)
+subdiv on "Flag" level=3
+wave on "Flag" axis="y" amp=0.2 freq=2 toward="z"
+```
+
+The same deformers are available from Python: `obj.bend(...)`,
+`obj.twist(...)`, `obj.taper(...)`, `obj.stretch(...)`, `obj.bulge(...)`,
+`obj.wave(...)`, `obj.spherify(...)`, `obj.shear(...)` and the generic
+`obj.deform('bend', angle=120)` — all live in
+`modelforge.core.deform`.
 
 ### Scene furniture and output
 
@@ -213,7 +259,8 @@ system prompt pattern is:
 
 ## See also
 
-* `examples/castle.mf`, `examples/vase.mf` — fully worked scripts.
+* `examples/castle.mf`, `examples/vase.mf`, `examples/creature.mf` —
+  fully worked scripts (creature.mf exercises every deformer verb).
 * `tests/test_script.py`, `tests/test_terrain_scatter.py` — executable
   specification of every verb.
 * `modelforge.terrain` / `modelforge.scatter` — the Python APIs behind
