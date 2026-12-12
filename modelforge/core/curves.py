@@ -10,7 +10,7 @@ import math
 
 from .mesh import Mesh
 
-__all__ = ['BezierCurve', 'NURBSCurve', 'loft', 'lathe', 'sweep']
+__all__ = ['BezierCurve', 'NURBSCurve', 'loft', 'lathe', 'sweep', 'tube']
 
 
 class BezierCurve(object):
@@ -325,3 +325,115 @@ def sweep(profile2d, path3d, seg=24):
         rings.append(ring)
     faces = _connect_rings(rings, close=False)
     return Mesh(verts, faces, name='sweep')
+
+
+def tube(path3d, r=0.2, r_end=None, seg=24, sides=12, caps=True):
+    """Tapered circular tube swept along a 3D path (twist-free).
+
+    The workhorse behind organic Tentacle-style models: tentacles, tails,
+    branches, limbs, necks and horns are all a path plus two radii.
+    ``r`` is the radius at the path start, ``r_end`` the radius at the
+    end (defaults to ``r`` for a uniform pipe).  Frames are propagated
+    with parallel transport so the tube never twists on curved paths.
+    ``seg`` resamples the path (rings), ``sides`` is the ring resolution,
+    ``caps=False`` leaves both ends open (e.g. to join tubes).
+    """
+    seg = max(2, int(seg))
+    sides = max(3, int(sides))
+    path = [(float(p[0]), float(p[1]), float(p[2])) for p in path3d]
+    if len(path) < 2:
+        raise ValueError('tube path needs at least 2 points')
+    r0 = float(r)
+    r1 = r0 if r_end is None else float(r_end)
+    # arc-length resample
+    lengths = [0.0]
+    for i in range(1, len(path)):
+        dx = path[i][0] - path[i - 1][0]
+        dy = path[i][1] - path[i - 1][1]
+        dz = path[i][2] - path[i - 1][2]
+        lengths.append(lengths[-1] + math.sqrt(dx * dx + dy * dy + dz * dz))
+    total = lengths[-1]
+    if total < 1e-12:
+        sampled = [path[0]] * seg
+    else:
+        sampled = []
+        for s in range(seg):
+            target = total * s / float(seg - 1)
+            i = 1
+            while i < len(lengths) - 1 and lengths[i] < target:
+                i += 1
+            span = lengths[i] - lengths[i - 1]
+            frac = 0.0 if span < 1e-12 else (target - lengths[i - 1]) / span
+            p0, p1 = path[i - 1], path[i]
+            sampled.append((
+                p0[0] + (p1[0] - p0[0]) * frac,
+                p0[1] + (p1[1] - p0[1]) * frac,
+                p0[2] + (p1[2] - p0[2]) * frac,
+            ))
+    # parallel-transport frames: carry `right` from ring to ring
+    verts = []
+    rings = []
+    right = None
+    for i, p in enumerate(sampled):
+        if i < len(sampled) - 1:
+            t = (sampled[i + 1][0] - p[0], sampled[i + 1][1] - p[1],
+                 sampled[i + 1][2] - p[2])
+        else:
+            t = (p[0] - sampled[i - 1][0], p[1] - sampled[i - 1][1],
+                 p[2] - sampled[i - 1][2])
+        t_len = math.sqrt(t[0] ** 2 + t[1] ** 2 + t[2] ** 2)
+        if t_len < 1e-12:
+            t = (0.0, 1.0, 0.0)
+        else:
+            t = (t[0] / t_len, t[1] / t_len, t[2] / t_len)
+        if right is None:
+            ref = (0.0, 1.0, 0.0)
+            if abs(t[0] * ref[0] + t[1] * ref[1] + t[2] * ref[2]) > 0.9:
+                ref = (1.0, 0.0, 0.0)
+            rx = t[1] * ref[2] - t[2] * ref[1]
+            ry = t[2] * ref[0] - t[0] * ref[2]
+            rz = t[0] * ref[1] - t[1] * ref[0]
+            r_len = math.sqrt(rx * rx + ry * ry + rz * rz)
+            right = (rx / r_len, ry / r_len, rz / r_len)
+        else:
+            # project the carried right vector onto the new ring plane
+            dot = right[0] * t[0] + right[1] * t[1] + right[2] * t[2]
+            right = (right[0] - t[0] * dot, right[1] - t[1] * dot,
+                     right[2] - t[2] * dot)
+            r_len = math.sqrt(right[0] ** 2 + right[1] ** 2 + right[2] ** 2)
+            if r_len < 1e-9:
+                right = (1.0, 0.0, 0.0)
+            else:
+                right = (right[0] / r_len, right[1] / r_len,
+                         right[2] / r_len)
+        nrm = (t[1] * right[2] - t[2] * right[1],
+               t[2] * right[0] - t[0] * right[2],
+               t[0] * right[1] - t[1] * right[0])
+        radius = r0 + (r1 - r0) * (i / float(seg - 1)) if seg > 1 else r0
+        ring = []
+        for s in range(sides):
+            ang = 2.0 * math.pi * s / float(sides)
+            ring.append(len(verts))
+            verts.append([
+                p[0] + (right[0] * math.cos(ang) + nrm[0] * math.sin(ang))
+                * radius,
+                p[1] + (right[1] * math.cos(ang) + nrm[1] * math.sin(ang))
+                * radius,
+                p[2] + (right[2] * math.cos(ang) + nrm[2] * math.sin(ang))
+                * radius,
+            ])
+        rings.append(ring)
+    faces = _connect_rings(rings, close=False)
+    if caps and r0 > 1e-9:  # start cap (faces -tangent)
+        center = len(verts)
+        verts.append(list(sampled[0]))
+        for s2 in range(sides):
+            faces.append([center, rings[0][(s2 + 1) % sides],
+                          rings[0][s2]])
+    if caps and r1 > 1e-9:  # end cap
+        center = len(verts)
+        verts.append(list(sampled[-1]))
+        last = rings[-1]
+        for s2 in range(sides):
+            faces.append([center, last[s2], last[(s2 + 1) % sides]])
+    return Mesh(verts, faces, name='tube')

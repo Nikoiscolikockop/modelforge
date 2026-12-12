@@ -32,10 +32,10 @@ __all__ = ['parse', 'parse_expression']
 
 _VERBS = frozenset((
     'box', 'sphere', 'icosphere', 'cylinder', 'cone', 'torus', 'plane',
-    'grid', 'circle', 'lathe', 'sweep', 'merge', 'move', 'rotate',
-    'resize', 'paint', 'material', 'subdiv', 'smooth', 'solidify',
-    'mirror', 'array', 'displace', 'extrude', 'inset', 'bevel', 'light',
-    'camera', 'terrain', 'scatter', 'render', 'export',
+    'grid', 'circle', 'lathe', 'sweep', 'tube', 'loft', 'merge', 'move',
+    'rotate', 'resize', 'paint', 'material', 'subdiv', 'smooth',
+    'solidify', 'mirror', 'array', 'displace', 'extrude', 'inset',
+    'bevel', 'light', 'camera', 'terrain', 'scatter', 'render', 'export',
     'bend', 'twist', 'taper', 'stretch', 'bulge', 'wave', 'spherify',
     'shear',
 ))
