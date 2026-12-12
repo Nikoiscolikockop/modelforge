@@ -503,7 +503,8 @@ class Interpreter(object):
         from ..core.primitives import cylinder
         mesh = cylinder(radius=float(value('r', 1.0)),
                         height=float(value('h', 2.0)),
-                        segments=int(value('seg', 16)))
+                        segments=int(value('seg', 16)),
+                        rings=int(value('rings', 1)))
         self._add(mesh, as_name, params, value, value('color'), line)
 
     def _verb_cone(self, as_name, on_name, pos, params, value, require, env,
@@ -511,7 +512,8 @@ class Interpreter(object):
         from ..core.primitives import cone
         mesh = cone(radius=float(value('r', 0.5)),
                     height=float(value('h', 1.0)),
-                    segments=int(value('seg', 24)))
+                    segments=int(value('seg', 24)),
+                    rings=int(value('rings', 1)))
         self._add(mesh, as_name, params, value, value('color'), line)
 
     def _verb_torus(self, as_name, on_name, pos, params, value, require,
@@ -596,7 +598,7 @@ class Interpreter(object):
         name = on_name or value('target') or self.last_object
         if name is None:
             raise MFScriptRuntimeError(
-                'no target object: add "on \\"Name\\"" or create an object '
+                'no target object: add "on \"Name\"" or create an object '
                 'first', line)
         obj = self.builder.objects.get(str(name))
         if obj is None:
@@ -692,6 +694,68 @@ class Interpreter(object):
         obj = self._target(on_name, params, value, line)
         obj.displace(strength=float(value('strength', 0.1)),
                      scale=float(value('scale', 1.0)))
+
+    # -- deformers (organic shapes) -----------------------------------------
+    def _verb_bend(self, as_name, on_name, pos, params, value, require, env,
+                   line):
+        obj = self._target(on_name, params, value, line)
+        obj.bend(axis=str(value('axis', 'y')),
+                 angle=float(value('angle', 90.0)),
+                 toward=str(value('toward', 'x')),
+                 origin=value('origin'), length=value('length'))
+
+    def _verb_twist(self, as_name, on_name, pos, params, value, require,
+                    env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.twist(axis=str(value('axis', 'y')),
+                  angle=float(value('angle', 180.0)),
+                  origin=value('origin'), length=value('length'))
+
+    def _verb_taper(self, as_name, on_name, pos, params, value, require,
+                    env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.taper(axis=str(value('axis', 'y')),
+                  start=float(value('start', 1.0)),
+                  end=float(value('end', 0.0)),
+                  power=float(value('power', 1.0)),
+                  origin=value('origin'), length=value('length'))
+
+    def _verb_stretch(self, as_name, on_name, pos, params, value, require,
+                      env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.stretch(axis=str(value('axis', 'y')),
+                    factor=float(value('factor', 2.0)),
+                    keep_volume=bool(value('keep_volume', True)))
+
+    def _verb_bulge(self, as_name, on_name, pos, params, value, require,
+                    env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.bulge(axis=str(value('axis', 'y')),
+                  factor=float(value('factor', 1.4)),
+                  at=float(value('at', 0.5)),
+                  radius=float(value('radius', 0.35)),
+                  origin=value('origin'), length=value('length'))
+
+    def _verb_wave(self, as_name, on_name, pos, params, value, require,
+                   env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.wave(axis=str(value('axis', 'y')),
+                 amp=float(value('amp', 0.15)),
+                 freq=float(value('freq', 3.0)),
+                 phase=float(value('phase', 0.0)),
+                 toward=str(value('toward', 'x')),
+                 origin=value('origin'), length=value('length'))
+
+    def _verb_spherify(self, as_name, on_name, pos, params, value, require,
+                       env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.spherify(factor=float(value('factor', 0.6)))
+
+    def _verb_shear(self, as_name, on_name, pos, params, value, require,
+                    env, line):
+        obj = self._target(on_name, params, value, line)
+        obj.shear(axis=str(value('axis', 'y')),
+                  factor=float(value('factor', 0.5)))
 
     def _face_list(self, value, line):
         faces = value('faces')

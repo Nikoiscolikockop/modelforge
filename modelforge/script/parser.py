@@ -36,6 +36,8 @@ _VERBS = frozenset((
     'resize', 'paint', 'material', 'subdiv', 'smooth', 'solidify',
     'mirror', 'array', 'displace', 'extrude', 'inset', 'bevel', 'light',
     'camera', 'terrain', 'scatter', 'render', 'export',
+    'bend', 'twist', 'taper', 'stretch', 'bulge', 'wave', 'spherify',
+    'shear',
 ))
 
 _CMP_OPS = ('==', '!=', '>=', '<=', '<', '>')
